@@ -1,6 +1,6 @@
 """A learning check for one section.  usage: python agent/quiz.py <link> <section number from map.py>"""
 import datetime, json, sys
-from generate import ROOT, ModelError, anim_errors, ask, cite_errors, clean
+from generate import ROOT, ModelError, anim_errors, ask, cite_errors, clean, drop_long
 from map import build
 from router import route
 
@@ -47,6 +47,8 @@ def make(link, number):
         reply = ask(system, user + feedback)
         try:
             questions = clean(json.loads(reply[reply.index("{"):reply.rindex("}") + 1])["questions"])
+            for x in questions:
+                for w in x["wrong"]: drop_long(w)
             errors = check(questions, lines, start, end)
         except (ValueError, KeyError, TypeError, AttributeError) as e:
             questions, errors = [], [f"reply was not in the format: {e}"]

@@ -16,12 +16,18 @@ def clean(v):  # model text goes into a web page, so no markup gets through
     if isinstance(v, dict): return {k: clean(x) for k, x in v.items()}
     return v
 
+LABEL_MAX = 26  # the model is asked for 18; the drawing wraps longer labels onto two lines
+
+def drop_long(item):
+    """A label too long to draw costs that one animation, not the whole section."""
+    if item.get("anim") and any(len(str(x)) > LABEL_MAX for x in item.get("slots") or []):
+        item["anim"] = item["slots"] = None
+
 def anim_errors(a, slots):
     if a is None: return []
     if a not in ANIMS: return [f"unknown animation {a}"]
     lo, hi = ANIMS[a]; s = slots or []
     errors = [] if lo <= len(s) <= hi else [f"{a} needs {lo}-{hi} slots"]
-    if any(len(str(x)) > 18 for x in s): errors.append("slot label over 18 characters")
     return errors
 
 def cite_errors(cite, lines):
@@ -74,6 +80,7 @@ def make_cards(video, section, start, end, skills, theme, extra=""):
         reply = ask(system, user + feedback)
         try:
             cards = clean(json.loads(reply[reply.index("{"):reply.rindex("}") + 1])["cards"])
+            for c in cards: drop_long(c)
             errors = check(cards, lines, start, end)
         except (ValueError, KeyError, TypeError) as e:
             cards, errors = [], [f"reply was not in the format: {e}"]
