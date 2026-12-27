@@ -5,15 +5,14 @@ YouGist turns a video link into visual learning cards. It is also a way to learn
 **Done means:** a local browser app plus a git repo others run with their own Claude Code.
 **Video types:** Psychology, AI tutorial, General.
 **Must-haves:** faithfulness checker, animation on most cards, brief and recap screens, saved progress.
-**How we work:** you type the code (new to Python and JavaScript), a bit most days.
+**How we work:** Claude writes the code; you decide, try each result and ask how it works. A bit most days.
 
 ```
 link → transcript (saved) → router → brief + sections → you pick
      → generate cards → code checks → faithfulness check → save → show → recap
 ```
 
-Each step: one idea explained → small snippet → you type and run it → review → commit.
-Existing animation and card drawing code is copied across by Claude.
+Each step: what and why in plain language → Claude builds and checks it → you try it → commit.
 
 ## Already done
 - [x] Lessons: workflows, learning design, interactive visuals, router
@@ -23,11 +22,11 @@ Existing animation and card drawing code is copied across by Claude.
 - [x] generate.py: transcript → Claude → code checks → one retry → log
 
 ## A. Safety net
-- [ ] 1. git repo and .gitignore. *Done when:* first commit exists
-- [ ] 2. Read through generate.py. *Done when:* you can explain each function
+- [x] 1. git repo and .gitignore. *Done when:* first commit exists
+- [ ] 2. Plain-language tour of generate.py. *Done when:* you know what each part does
 
 ## B. Any video
-- [ ] 3. agent/transcript.py: link → id, title, saved transcript. *Done when:* second run reads from disk
+- [x] 3. agent/transcript.py: link → id, title, saved transcript. *Done when:* second run reads from disk
 - [ ] 4. agent/context/general.md. *Done when:* cards from a non-psychology video read well
 - [ ] 5. router.md + router.py: 1 lead, up to 2 supporting. *Done when:* 3 videos route as expected, unsure ones logged
 - [ ] 6. map.py: brief and section list. *Done when:* sections are sensible next to creator chapters
