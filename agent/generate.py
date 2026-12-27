@@ -62,13 +62,13 @@ def ask(system, user):
     if r.returncode: raise ModelError("Claude call failed: " + (r.stderr or r.stdout)[:500])
     return r.stdout
 
-def make_cards(video, section, start, end, skills, theme):
+def make_cards(video, section, start, end, skills, theme, extra=""):
     """Cards for one stretch of a saved video. The first skill leads."""
     lines = [x for x in video["lines"] if start <= x["start"] < end]
     system = "\n\n".join((ROOT / "context" / f).read_text(encoding="utf-8") for f in ["base.md"] + [f"{s}.md" for s in skills])
     user = (f"Main theme of the video: {theme}.\n"
             f"Section runs from {start}s to {end}s.\n<transcript>\n"
-            + "\n".join(f'{int(x["start"])} {x["text"]}' for x in lines) + "\n</transcript>")
+            + "\n".join(f'{int(x["start"])} {x["text"]}' for x in lines) + "\n</transcript>" + extra)
     feedback = ""
     for attempt in (1, 2):
         reply = ask(system, user + feedback)

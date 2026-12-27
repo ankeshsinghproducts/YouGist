@@ -4,7 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
-from generate import ROOT, ModelError, clean, make_cards
+from check_faithful import checked_cards
+from generate import ROOT, ModelError, clean
 from map import build
 from quiz import make as make_quiz
 from router import route
@@ -45,7 +46,7 @@ def make_section(step, vid, n, kind):
         info = overview(vid)
         s = info["map"]["sections"][n - 1]
         video, _ = load(vid)
-        result = make_cards(video, n, s["start"], s["end"], info["skills"], info["map"]["theme"])
+        result = checked_cards(video, n, s["start"], s["end"], info["skills"], info["map"]["theme"], lambda: step(1))
     else:
         result = make_quiz(vid, n)
     saved.write_text(json.dumps(result, ensure_ascii=False), encoding="utf-8")

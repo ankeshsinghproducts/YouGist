@@ -36,7 +36,7 @@ const mark=(vid,n,result)=>{const m=marks();m[vid+"/"+n]=result;localStorage.set
 /* ---------- progress: real stages from the server; movement inside a stage is an estimate ---------- */
 const STAGES={
   open:[["Reading the transcript",8],["Choosing how to teach it",20],["Finding the sections",90]],
-  cards:[["Writing and checking your cards",90]],
+  cards:[["Writing your cards",90],["Checking them against the video",90]],
   quiz:[["Writing your questions",90]]
 };
 async function follow(job,kind,box,me){
@@ -180,12 +180,16 @@ function clipButton(box,vid,clip){
 }
 const still=()=>{if(matchMedia("(prefers-reduced-motion: reduce)").matches)view.querySelectorAll("svg").forEach(x=>x.pauseAnimations())};
 
+/* what the second model call found: [] passed, missing means the card was never checked */
+const verdict=c=>!c.review?`<p class="mute">Not checked against the video.</p>`
+  :c.review.length?`<div class="note" style="--c:var(--risk)"><b>Check this against the clip.</b> ${c.review.join(" ")}</div>`
+  :`<p class="mute">✓ A second AI pass found nothing that differs from the transcript.</p>`;
 function learn(ctx,cards,i){
   clearInterval(timer);
   const {v,n,box}=ctx,c=cards[i],last=i===cards.length-1;
   box.innerHTML=`<div class="dots">${cards.map((x,k)=>`<button class="${k<=i?"on":""}" data-k="${k}" aria-label="Card ${k+1}"></button>`).join("")}</div>
     <div class="card"><p class="label">Card ${i+1} of ${cards.length}</p><h2>${c.h}</h2><div class="split">
-    <div><p class="label">What was said, in our words</p><p>${c.said}</p><div id="clip"></div>
+    <div><p class="label">What was said, in our words</p><p>${c.said}</p>${verdict(c)}<div id="clip"></div>
     <p class="mute">${c.cite.map(x=>`<a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${v.id}&t=${Math.floor(x[0])}s">Hear it at ${clock(Math.floor(x[0]))} ↗</a>`).join(" · ")}</p></div>
     <div class="visual">${c.anim&&A[c.anim]?A[c.anim](c.slots):""}<div id="act"></div></div></div></div>
     <div class="bar"><button id="back" ${i?"":"disabled"}>← Back</button><button id="next" class="primary">${last?"Check what I learned →":"Next →"}</button></div>`;

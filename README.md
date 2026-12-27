@@ -33,7 +33,8 @@ Next time, you only need `cd YouGist` and `python agent/server.py`.
 1. Reads the video's captions and saves them on your computer.
 2. Chooses a teaching style and splits the video into sections.
 3. Writes cards for the section you pick. Code checks them and asks for one retry if they fail.
-4. Asks practical questions and re-teaches what you miss.
+4. A second AI pass compares the cards with the transcript. Problems get one rewrite; anything left is shown on the card.
+5. Asks practical questions and re-teaches what you miss.
 
 The instructions given to Claude are plain text files in [`agent/context/`](agent/context/). Edit them to change how lessons are written.
 
@@ -49,7 +50,8 @@ The instructions given to Claude are plain text files in [`agent/context/`](agen
 
 ## Good to know
 
-- Lessons are written by AI and are not checked against what the speaker said. Use the clip links for anything important.
+- Lessons are written by AI. A second AI pass checks the cards, not the quiz questions, and it can miss things. Use the clip links for anything important.
+- To check cards saved earlier: `python agent/check_faithful.py <video_id> <section number>`
 - Saved lessons stay in `data/`, which is never uploaded to git.
 - Videos belong to their creators.
 - Anthropic's [terms](https://code.claude.com/docs/en/legal-and-compliance) say developers building products should use API keys, and do not clearly cover an app that runs your own signed-in Claude Code. If `ANTHROPIC_API_KEY` is set, Claude Code uses that key.

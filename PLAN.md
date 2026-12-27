@@ -41,7 +41,7 @@ Each step: what and why in plain language → Claude builds and checks it → yo
 - [x] 11. Saved sections, progress, recap. *Done when:* reopening is instant, no model call
 
 ## D. Quality
-- [ ] 12. Faithfulness checker (text, labels, activities). *Done when:* it flags the added theme line and the "two points, one given" card
+- [x] 12. Faithfulness checker (text, labels, activities). *Done when:* it flags the added theme line and the "two points, one given" card
 - [ ] 13. Small test set and animation score. *Done when:* 3 videos, 2 runs each, most cards animated with shapes you accept
 
 ## E. Share
