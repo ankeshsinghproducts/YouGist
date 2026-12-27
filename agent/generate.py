@@ -72,6 +72,7 @@ def main():
             errors = check(cards, lines, start, end)
         except (ValueError, KeyError, TypeError) as e:
             cards, errors = [], [f"reply was not in the format: {e}"]
+        (ROOT / "logs").mkdir(exist_ok=True)
         with open(ROOT / "logs" / "audit.jsonl", "a", encoding="utf-8") as log:
             log.write(json.dumps({"date": datetime.date.today().isoformat(), "video": vid, "section": section,
                                   "attempt": attempt, "errors": errors,
@@ -85,4 +86,5 @@ def main():
     out.write_text(f"window.GENERATED=Object.assign(window.GENERATED||{{}},{{{section}:{json.dumps(cards)}}});\n", encoding="utf-8")
     for c in cards: print(f'- {c["h"]} | {c["anim"]} | {c["t"]}')
 
-main()
+if __name__ == "__main__":
+    main()
