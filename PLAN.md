@@ -57,3 +57,9 @@ Each step: what and why in plain language → Claude builds and checks it → yo
 
 ## Final check
 Fresh clone → README → a link of each video type → brief and sections → pick → cards pass both checks → reopen with no new call → recap.
+
+## Wording (chosen by the owner)
+- "Grab a YouTube video link. YouGist helps you connect to the nexus of the topics discussed in the video."
+- "Pick your sections, study from the visuals, test your understanding."
+- "Works well with English and Hindi captions" (small text at the top)
+- Profile icons: GitHub, LinkedIn, Vercel. No phone number anywhere public.

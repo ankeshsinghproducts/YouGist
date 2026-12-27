@@ -72,10 +72,11 @@ function fail(box,message,again){
 /* ---------- home ---------- */
 async function home(me,anchor){
   view.innerHTML=`<div class="hero">
-    <div><h1>Turn long videos into <em>short lessons</em></h1>
-      <p class="lead">Paste a YouTube link. YouGist splits it into sections, explains each one with animated cards, then checks that you got it.</p>
+    <div><p class="captions">Works well with English and Hindi captions</p><h1>Turn long videos into <em>short lessons</em></h1>
+      <p class="lead">Grab a YouTube video link. YouGist helps you connect to the nexus of the topics discussed in the video.</p>
+      <p class="promise">Pick your sections, study from the visuals, test your understanding.</p>
       <form id="f"><input id="link" placeholder="Paste a YouTube link" aria-label="YouTube link" required><button class="primary">Make my lesson</button></form>
-      <p id="msg" class="mute" role="status">Works with videos that have English or Hindi captions.</p>
+      <p id="msg" class="mute" role="status"></p>
       <ul class="facts"><li>Section by section</li><li>Every card links to its clip</li><li>Runs on your computer</li></ul></div>
     <div class="example" aria-label="Example of how a lesson works"><p class="label">How a lesson works</p>
       <ol class="flow"><li>${badge("book")}<b>Learn</b>one idea per card</li><li>${badge("check")}<b>Check</b>a real situation</li><li>${badge("redo")}<b>Re-teach</b>if you miss it</li></ol>
