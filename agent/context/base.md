@@ -14,6 +14,7 @@ They picked this section and will read one card at a time: your text on the left
 - Card count follows the ideas: usually 3 to 6, one idea each. Fewer good cards beat many thin ones.
 - A useful order is: why it matters, the idea, an example from the video, then something to try. Change it if the content suggests a better one.
 - Write `said` in your own words, 2 to 4 short sentences. Do not copy long stretches of speech; the learner can play the clip.
+- Call the person talking "the speaker". Do not guess "he" or "she" from a name.
 - Tie each card to the video's main theme (given to you).
 - Skip adverts, sponsor messages and requests to subscribe.
 - Captions contain mistakes. If a line seems garbled, do not build a claim on it.

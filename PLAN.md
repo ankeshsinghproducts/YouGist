@@ -27,7 +27,7 @@ Each step: what and why in plain language → Claude builds and checks it → yo
 
 ## B. Any video
 - [x] 3. agent/transcript.py: link → id, title, saved transcript. *Done when:* second run reads from disk
-- [ ] 4. agent/context/general.md. *Done when:* cards from a non-psychology video read well
+- [x] 4. agent/context/general.md. *Done when:* cards from a non-psychology video read well (tried on an AI video; not yet on a truly general one)
 - [ ] 5. router.md + router.py: 1 lead, up to 2 supporting. *Done when:* 3 videos route as expected, unsure ones logged
 - [ ] 6. map.py: brief and section list. *Done when:* sections are sensible next to creator chapters
 - [ ] 7. generate.py takes theme and skills from 5 and 6. *Done when:* any section of any test video generates

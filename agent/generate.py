@@ -1,7 +1,7 @@
-"""One section in, checked cards out.  usage: python agent/generate.py <video_id> <section_no> <start> <end> <lead_skill>"""
+"""One section in, checked cards out.  usage: python agent/generate.py <video_id> <section_no> <start> <end> <lead_skill> [theme]"""
 import json, re, shutil, subprocess, sys, datetime
 from pathlib import Path
-from youtube_transcript_api import YouTubeTranscriptApi
+from transcript import load
 
 ROOT = Path(__file__).resolve().parent
 ANIMS = {"cycle": (3, 6), "chain": (3, 4), "fork": (3, 3), "barrier": (3, 3), "balance": (2, 2),
@@ -53,10 +53,15 @@ def ask(system, user):
 
 def main():
     vid, section, start, end, skill = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
-    if not re.fullmatch(r"[\w-]{11}", vid): sys.exit("bad video id")
-    lines = [x for x in YouTubeTranscriptApi().fetch(vid, languages=["en", "hi"]).to_raw_data() if start <= x["start"] < end]
+    theme = sys.argv[6] if len(sys.argv) > 6 else None
+    try:
+        video, _ = load(vid)
+    except ValueError as e:
+        sys.exit(str(e))
+    vid = video["id"]
+    lines = [x for x in video["lines"] if start <= x["start"] < end]
     system = "\n\n".join((ROOT / "context" / f).read_text(encoding="utf-8") for f in ("base.md", f"{skill}.md"))
-    user = ("Main theme of the video: train your brain to win.\n"
+    user = (f"Main theme of the video: {theme or video['title']}.\n"
             f"Section runs from {start}s to {end}s.\n<transcript>\n"
             + "\n".join(f'{int(x["start"])} {x["text"]}' for x in lines) + "\n</transcript>")
     feedback = ""
