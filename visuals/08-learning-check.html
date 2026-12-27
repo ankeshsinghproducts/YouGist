@@ -24,8 +24,8 @@ a{color:var(--acc)}iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:10
 </head>
 <body>
 <main>
-<h1>Why people choke under pressure</h1>
-<p class="mute">Check your learning · a sample with 4 questions · "Imagine" situations are invented; the answers come from the speaker.</p>
+<h1 id="title">Why people choke under pressure</h1>
+<p class="mute">Check your learning · "Imagine" situations are invented; the answers come from the speaker.</p>
 <div class="card" id="card" aria-live="polite"></div>
 </main>
 <script>
@@ -76,7 +76,7 @@ Object.assign(A,{
   barrier:([wall,a,b])=>svg(`<rect x="205" y="55" width="14" height="110" rx="4" fill="var(--mute)"/>${txt(212,40,wall)}${dot("good","M30 90 H190 Q190 25 212 25 Q250 25 260 90 H390",4)}${dot("risk","M30 140 H192 Q150 140 120 185",4)}${txt(340,75,a)}${txt(80,205,b)}`)
 });
 /* DATA: what the model would write for each section. The first option is the right one; the page shuffles. */
-const Q=[
+let Q=[
 {idea:"Fear is the symptom; confidence is the cause to work on",clip:[1432,1500],
  q:"Imagine you get very nervous before every presentation. Following the speaker, what do you work on?",
  right:"Building your belief that you can do the task",
@@ -112,7 +112,7 @@ const Q=[
 ];
 
 const card=document.getElementById("card");
-let n=0,results=[];
+let n=0,results=[],VID="4d8dtl9FwMA"; // the hand-written sample above
 const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const clock=t=>Math.floor(t/60)+":"+String(t%60).padStart(2,"0");
 const still=()=>{if(matchMedia("(prefers-reduced-motion: reduce)").matches)card.querySelectorAll("svg").forEach(s=>s.pauseAnimations())};
@@ -140,13 +140,13 @@ function show(){
     if(ok){results[n]="first";note("good",`<b>Yes.</b> ${x.why}`);return onward()}
     const w=x.wrong.find(w=>w.a===chosen);
     note("risk",`<b>Not quite.</b> ${w.gap}`);
-    card.insertAdjacentHTML("beforeend",A[w.anim](w.slots));still();
+    if(w.anim){card.insertAdjacentHTML("beforeend",A[w.anim](w.slots));still()}
     ask(`Try a new one. ${x.again.q}`,x.again.right,x.again.others,ok2=>{
       if(ok2){results[n]="second";note("good",`<b>You've got it now.</b> ${x.why}`)}
       else{results[n]="revisit";
         note("risk",`<b>Let's come back to this.</b> The answer is "${x.again.right}". ${x.why}`);
         const b=document.createElement("button");b.textContent=`▶ Hear the speaker (${clock(x.clip[0])}–${clock(x.clip[1])})`;
-        b.onclick=()=>b.outerHTML=`<iframe title="Clip from the video" allow="autoplay; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/4d8dtl9FwMA?start=${x.clip[0]}&end=${x.clip[1]}&autoplay=1"></iframe>`;
+        b.onclick=()=>b.outerHTML=`<iframe title="Clip from the video" allow="autoplay; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/${VID}?start=${x.clip[0]}&end=${x.clip[1]}&autoplay=1"></iframe>`;
         card.append(b,document.createElement("br"))}
       onward();
     });
@@ -154,11 +154,18 @@ function show(){
 }
 function summary(){
   const list=(key,title)=>{const got=Q.filter((_,i)=>results[i]===key);
-    return got.length?`<h2>${title}</h2><ul>${got.map(x=>`<li>${x.idea}${key==="revisit"?` · <a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=4d8dtl9FwMA&t=${x.clip[0]}s">watch ↗</a>`:""}</li>`).join("")}</ul>`:""};
+    return got.length?`<h2>${title}</h2><ul>${got.map(x=>`<li>${x.idea}${key==="revisit"?` · <a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${VID}&t=${x.clip[0]}s">watch ↗</a>`:""}</li>`).join("")}</ul>`:""};
   card.innerHTML=list("first","Learned")+list("second","Learned after a second look")+list("revisit","Revisit");
   const b=document.createElement("button");b.textContent="Start again";b.onclick=()=>{n=0;results=[];show()};card.append(b);
 }
-show();
+/* ?v=<video id>&s=<section number> loads what agent/quiz.py wrote; without it, the sample shows */
+const p=new URLSearchParams(location.search),v=p.get("v"),sec=p.get("s");
+if(/^[\w-]{11}$/.test(v)&&/^\d{1,3}$/.test(sec)){
+  const tag=document.createElement("script");tag.src=`generated-check-${v}-${sec}.js`;
+  tag.onload=()=>{({video:VID,questions:Q}=window.CHECK);document.getElementById("title").textContent=window.CHECK.title;show()};
+  tag.onerror=()=>card.textContent="No check has been generated for this section yet.";
+  document.body.append(tag);
+}else show();
 </script>
 </body>
 </html>

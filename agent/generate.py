@@ -16,6 +16,21 @@ def clean(v):  # model text goes into a web page, so no markup gets through
     if isinstance(v, dict): return {k: clean(x) for k, x in v.items()}
     return v
 
+def anim_errors(a, slots):
+    if a is None: return []
+    if a not in ANIMS: return [f"unknown animation {a}"]
+    lo, hi = ANIMS[a]; s = slots or []
+    errors = [] if lo <= len(s) <= hi else [f"{a} needs {lo}-{hi} slots"]
+    if any(len(str(x)) > 18 for x in s): errors.append("slot label over 18 characters")
+    return errors
+
+def cite_errors(cite, lines):
+    errors = [] if cite else ["no citation"]
+    for t, phrase in cite or []:
+        near = norm(" ".join(x["text"] for x in lines if t - 8 <= x["start"] <= t + 25))
+        if norm(phrase) not in near: errors.append(f'cite "{phrase}" not found near {t}s')
+    return errors
+
 def check(cards, lines, start, end):
     errors = []
     speech = norm(" ".join(x["text"] for x in lines))
@@ -26,19 +41,10 @@ def check(cards, lines, start, end):
             if k not in c: bad(f"missing {k}")
         if c.get("t") not in NEEDS: bad("unknown activity")
         else: [bad(f"missing {k}") for k in NEEDS[c["t"]] if k not in c]
-        a = c.get("anim")
-        if a is not None:
-            if a not in ANIMS: bad(f"unknown animation {a}")
-            else:
-                lo, hi = ANIMS[a]; s = c.get("slots") or []
-                if not lo <= len(s) <= hi: bad(f"{a} needs {lo}-{hi} slots")
-                if any(len(str(x)) > 18 for x in s): bad("slot label over 18 characters")
+        [bad(m) for m in anim_errors(c.get("anim"), c.get("slots"))]
         clip = c.get("clip") or [0, 0]
         if not (start <= clip[0] < clip[1] <= end): bad("clip outside the section")
-        if not c.get("cite"): bad("no citation")
-        for t, phrase in c.get("cite", []):
-            near = norm(" ".join(x["text"] for x in lines if t - 8 <= x["start"] <= t + 25))
-            if norm(phrase) not in near: bad(f'cite "{phrase}" not found near {t}s')
+        [bad(m) for m in cite_errors(c.get("cite"), lines)]
         words = norm(c.get("said", "")).split()
         if any(" ".join(words[i:i + 12]) in speech for i in range(len(words) - 11)):
             bad("said copies the speech; use your own words")
