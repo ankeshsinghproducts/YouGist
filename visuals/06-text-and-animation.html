@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Train your brain to win</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mute:#5b6576;--line:#d8dde6;--acc:#2f6fbf;--good:#2c8a4b;--risk:#b4562a}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--ink:#e8ebf1;--mute:#a2acbd;--line:#323a48;--acc:#6fa8ef;--good:#63c586;--risk:#f0915f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.55 "Segoe UI",system-ui,sans-serif}
+.app{display:grid;grid-template-columns:270px 1fr;gap:20px;max-width:1280px;margin:auto;padding:20px}
+header{grid-column:1/-1}
+h1{margin:0;font-size:26px}
+h2{margin:0 0 12px;font-size:22px}
+.mute{color:var(--mute);font-size:15px}
+nav{max-height:75vh;overflow:auto}
+nav button{display:block;width:100%;text-align:left;font-size:15px;margin-bottom:4px}
+nav .soon{color:var(--mute)}
+button{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:9px;padding:8px 12px;cursor:pointer}
+button[aria-pressed="true"]{border-color:var(--acc)}
+button:disabled{opacity:.4;cursor:default}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;min-height:420px}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+.dots span{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line);margin:0 3px}
+.dots span.on{background:var(--acc)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tile{background:var(--bg);border-radius:9px;border-top:5px solid var(--c,var(--acc));padding:12px 14px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.meter{height:22px;background:var(--bg);border-radius:11px;overflow:hidden;margin:2px 0 14px}
+.meter i{display:block;height:100%;transition:width .3s}
+.node{border:2px solid var(--c,var(--line));border-radius:10px;padding:7px 12px;text-align:center;margin-top:6px;transition:.3s}
+.node.on{background:var(--c,var(--acc));color:var(--card);transform:scale(1.03)}
+input[type=range]{width:100%}
+a{color:var(--mute);font-size:15px;margin-right:14px}
+.split{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:24px}
+.visual{background:var(--bg);border-radius:12px;padding:14px;min-width:0}
+.visual svg{width:100%;height:auto;display:block;margin-bottom:10px}
+.visual svg text{fill:var(--ink);font-size:15px;text-anchor:middle}
+.label{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:0}
+.clip iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:10px;margin-top:8px}
+@media(max-width:1000px){.split{grid-template-columns:1fr}}
+@media(max-width:720px){.app{grid-template-columns:1fr}nav{max-height:190px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><p class="mute">Dr. Gio Valiante with Raj Shamani · about 2 hours</p><h1>Train your brain to win</h1></header>
+<nav id="nav" aria-label="Sections"></nav>
+<main>
+  <div class="card" id="card" aria-live="polite"></div>
+  <div class="bar"><button id="back">← Back</button><span class="dots" id="dots"></span><button id="next">Next →</button></div>
+  <p class="mute">Section titles come from the creator's chapters. The speaker's research claims have not been checked.</p>
+</main>
+</div>
+<script src="generated-3.js" onerror="void 0"></script>
+<script>
+const $=id=>document.getElementById(id);
+let timer;
+
+/* TEMPLATES: built once, filled with data */
+const T={
+  text:(d,el)=>el.innerHTML=`<p>${d.body}</p>`,
+  compare:(d,el)=>el.innerHTML=`<div class="two">${d.sides.map(s=>`<div class="tile" style="--c:var(--${s[0]})"><b>${s[1]}</b><br>${s[2]}</div>`).join("")}</div>`,
+  slider:(d,el)=>{
+    el.innerHTML=`<p>${d.body}</p><input type="range" min="10" max="90" value="30" aria-label="Confidence">
+    <div>Confidence</div><div class="meter"><i style="background:var(--good)"></i></div>
+    <div>Fear</div><div class="meter"><i style="background:var(--risk)"></i></div><p id="see"></p><p class="mute">The bars show the direction only, not measured amounts.</p>`;
+    const r=el.querySelector("input"),b=el.querySelectorAll("i");
+    (r.oninput=()=>{b[0].style.width=r.value+"%";b[1].style.width=100-r.value+"%";$("see").innerHTML="You are more likely to see <b>"+(r.value>50?"opportunity":"threat")+"</b>."})();
+  },
+  picker:(d,el)=>{
+    el.innerHTML=`<p>${d.body}</p><div class="row">${d.items.map((x,i)=>`<button data-i="${i}" aria-pressed="false">${x[0]}</button>`).join("")}</div><p class="tile" id="info">Choose one.</p>`;
+    el.querySelectorAll("button").forEach(b=>b.onclick=()=>{el.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));$("info").textContent=d.items[b.dataset.i][1]});
+  },
+  chain:(d,el)=>{
+    el.innerHTML=`<p>${d.body}</p><div class="row">${d.paths.map((p,i)=>`<button data-i="${i}">${p[0]}</button>`).join("")}</div><div id="flow"></div>`;
+    el.querySelectorAll("button").forEach(b=>b.onclick=()=>{const p=d.paths[b.dataset.i];play($("flow"),p[2],p[1],false)});
+  },
+  loop:(d,el)=>el.innerHTML=`<p>${d.body}</p>`,
+  quiz:(d,el)=>{
+    el.innerHTML=`<p>${d.body}</p><div class="row">${d.options.map((o,i)=>`<button data-i="${i}">${o}</button>`).join("")}</div><p class="tile" id="ans">Guess first.</p>`;
+    el.querySelectorAll("button").forEach(b=>b.onclick=()=>$("ans").innerHTML=(+b.dataset.i===d.right?"<b>Yes.</b> ":"<b>Not quite.</b> ")+d.why);
+  }
+};
+function play(box,steps,color,light){
+  clearInterval(timer);
+  box.innerHTML="";
+  let i=0;
+  if(light) box.innerHTML=steps.map(s=>`<div class="node" style="--c:var(--${color})">${s}</div>`).join("");
+  const tick=()=>{
+    if(light) [...box.children].forEach((n,k)=>n.classList.toggle("on",k===i));
+    else box.insertAdjacentHTML("beforeend",`<div class="node" style="--c:var(--${color})">${i?"↓ ":""}${steps[i]}</div>`);
+    if(++i>=steps.length) clearInterval(timer);
+  };
+  tick(); timer=setInterval(tick,900);
+}
+
+/* ANIMATIONS: one per card, drawn in code */
+const svg=(body)=>`<svg viewBox="0 0 420 220" aria-hidden="true">${body}</svg>`;
+const txt=(x,y,s)=>`<text x="${x}" y="${y}">${s}</text>`;
+const ring=(x,y,r,c,extra="")=>`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="var(--${c})" stroke-width="3" ${extra}/>`;
+const dot=(c,path,dur,once)=>`<circle r="9" fill="var(--${c})"><animateMotion path="${path}" dur="${dur}s" ${once?'fill="freeze"':'repeatCount="indefinite"'}/></circle>`;
+const grow=(attr,v,dur,begin=0)=>`<animate attributeName="${attr}" values="${v}" dur="${dur}s" begin="${begin}s" repeatCount="indefinite"/>`;
+const A={
+  see:()=>svg(`<path d="M40 110 Q210 0 380 110 Q210 220 40 110Z" fill="none" stroke="var(--line)" stroke-width="3"/>
+    <circle cx="210" cy="110" r="40" fill="var(--good)">${grow("r","18;52;18",5)}${grow("fill","var(--risk);var(--good);var(--risk)",5)}</circle>
+    ${txt(90,210,"fear narrows the view")}${txt(330,210,"confidence widens it")}`),
+  six:()=>svg(["Talent","Effort","Difference","Discipline","Awareness","Luck"].map((n,i)=>{const a=i*Math.PI/3-Math.PI/2,x=210+150*Math.cos(a),y=110+82*Math.sin(a),p=`M${x} ${y} L210 110`;
+    return `<path d="${p}" stroke="var(--line)" stroke-width="2"/><circle r="6" fill="var(--acc)"><animateMotion path="${p}" dur="2.4s" begin="-${i*.4}s" repeatCount="indefinite"/></circle>${txt(x,y-8,n)}`}).join("")+`<circle cx="210" cy="110" r="30" fill="var(--card)" stroke="var(--acc)" stroke-width="3">${grow("r","28;34;28",2.4)}</circle>${txt(210,115,"Win")}`),
+  stairs:()=>svg(`<path d="M30 190 H120 V150 H210 V110 H300 V70 H390" fill="none" stroke="var(--line)" stroke-width="4"/>${dot("good","M70 178 Q120 100 165 138 Q210 60 255 98 Q300 20 345 58",4)}${txt(210,212,"one small step, then the next")}`),
+  two:()=>svg(`${ring(110,100,60,"good")}${dot("good","M110 40 a60 60 0 1 1 -0.1 0",3)}${txt(110,105,"the craft")}${txt(110,195,"learn → more curious")}
+    <path d="M250 100 H350" stroke="var(--line)" stroke-width="3" stroke-dasharray="6 6"/>${dot("risk","M250 100 H350",2)}${ring(378,100,26,"risk",'')}${txt(378,106,"🏆")}${txt(315,195,"work → reward → stop")}`),
+  wall:()=>svg(`<rect x="205" y="55" width="14" height="110" rx="4" fill="var(--mute)"/>${txt(212,40,"hard problem")}
+    ${dot("good","M30 90 H190 Q190 25 212 25 Q250 25 260 90 H390",4)}${dot("risk","M30 140 H192 Q150 140 120 185",4)}
+    ${txt(340,75,"keeps going")}${txt(80,205,"bounces back")}`),
+  trap:()=>svg(`<ellipse cx="210" cy="110" rx="130" ry="72" fill="none" stroke="var(--line)" stroke-width="3"/>${dot("risk","M210 38 a130 72 0 1 1 -0.1 0",7)}
+    ${txt(210,26,"love")}${txt(362,78,"skill")}${txt(362,160,"attention")}${txt(210,206,"approval")}${txt(58,160,"forcing")}${txt(58,78,"worse results")}
+    <text x="210" y="122" style="font-size:40px">♥${grow("opacity","1;1;.1;.1",7)}</text>`),
+  path:()=>svg(`<path d="M30 180 C120 170 160 90 230 80" fill="none" stroke="var(--line)" stroke-width="3"/><path d="M230 80 C290 70 330 40 390 30" fill="none" stroke="var(--good)" stroke-width="3" stroke-dasharray="7 6"/><path d="M230 80 C290 90 320 160 380 185" fill="none" stroke="var(--risk)" stroke-width="3" stroke-dasharray="7 6"/>
+    ${dot("good","M30 180 C120 170 160 90 230 80 C290 70 330 40 390 30",4)}${dot("risk","M30 180 C120 170 160 90 230 80 C290 90 320 160 380 185",4)}
+    ${txt(90,135,"early promise")}${txt(340,22,"fulfilled")}${txt(345,212,"knocked off course")}`)
+};
+
+/* REUSABLE ANIMATIONS: the model supplies only the labels */
+const box=(x,y,w,label,c="line")=>`<rect x="${x-w/2}" y="${y-20}" width="${w}" height="40" rx="8" fill="var(--card)" stroke="var(--${c})" stroke-width="2"/>${txt(x,y+5,label)}`;
+Object.assign(A,{
+  cycle:(st)=>svg(`<ellipse cx="210" cy="110" rx="130" ry="72" fill="none" stroke="var(--line)" stroke-width="3"/>${dot("acc","M210 38 a130 72 0 1 1 -0.1 0",7)}`+st.map((l,i)=>{const t=i*2*Math.PI/st.length-Math.PI/2;return box(210+135*Math.cos(t),110+78*Math.sin(t),130,l)}).join("")),
+  contrast:([a,at,b,bt])=>svg([[a,at,110,"good"],[b,bt,310,"risk"]].map(([n,t,x,c])=>`<circle cx="${x}" cy="90" r="55" fill="none" stroke="var(--${c})" stroke-width="3">${grow("r","50;60;50",3)}</circle>${txt(x,95,n)}${txt(x,185,t)}`).join("")),
+  growth:(st)=>{const w=390/st.length;return svg(st.map((l,i)=>{const h=30+i*120/st.length,x=15+w*i;return `<rect x="${x+4}" y="${170-h}" width="${w-8}" height="${h}" rx="5" fill="var(--good)">${grow("opacity",".25;1;1",5,-(st.length-i)*.7)}</rect>${txt(x+w/2,i%2?208:190,l)}`}).join(""))},
+  hub:([goal,...f])=>svg(f.map((n,i)=>{const t=i*2*Math.PI/f.length-Math.PI/2,x=210+145*Math.cos(t),y=110+85*Math.sin(t),p=`M${x} ${y} L210 110`;return `<path d="${p}" stroke="var(--line)" stroke-width="2"/><circle r="6" fill="var(--acc)"><animateMotion path="${p}" dur="2.4s" begin="-${i*.4}s" repeatCount="indefinite"/></circle>${box(x,y,120,n)}`}).join("")+box(210,110,110,goal,"acc")),
+  set:(parts)=>{const w=400/parts.length;
+    return svg(parts.map((l,i)=>{const x=10+w*i+w/2;return `<circle cx="${x}" cy="100" r="${w/2-8}" fill="var(--card)" stroke="var(--acc)" stroke-width="3">${grow("stroke-width","3;10;3;3",4.5,-(parts.length-i)*1.5)}</circle>${txt(x,105,l)}`}).join(""))},
+  dial:([low,best,high])=>svg(`<path d="M60 170 A150 150 0 0 1 135 40" fill="none" stroke="var(--risk)" stroke-width="16"/><path d="M135 40 A150 150 0 0 1 285 40" fill="none" stroke="var(--good)" stroke-width="16"/><path d="M285 40 A150 150 0 0 1 360 170" fill="none" stroke="var(--risk)" stroke-width="16"/>
+    <line x1="210" y1="170" x2="210" y2="60" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" values="-70 210 170;0 210 170;70 210 170;0 210 170;-70 210 170" dur="8s" repeatCount="indefinite"/></line><circle cx="210" cy="170" r="10" fill="var(--ink)"/>
+    ${txt(65,205,low)}${txt(210,205,best)}${txt(355,205,high)}`),
+  fork:([start,a,b])=>{const up="M70 110 C180 110 200 45 330 45",down="M70 110 C180 110 200 175 330 175";
+    return svg(`<path d="${up}" fill="none" stroke="var(--good)" stroke-width="3"/><path d="${down}" fill="none" stroke="var(--risk)" stroke-width="3"/>${dot("good",up,3)}${dot("risk",down,3)}${box(70,110,120,start)}${box(340,45,150,a,"good")}${box(340,175,150,b,"risk")}`)},
+  chain:(steps)=>{const gap=220/steps.length;
+    return svg(steps.map((l,i)=>{const y=gap*i+gap/2;return `<g>${box(210,y,260,l,"risk")}<animate attributeName="opacity" values=".25;1;1" keyTimes="0;${(i+1)/(steps.length+1)};1" dur="6s" repeatCount="indefinite"/></g>`}).join(""))},
+  balance:([up,down])=>svg([[up,"good",110,"30;140;30"],[down,"risk",310,"140;30;140"]].map(([l,c,x,v])=>{const y=v.split(";").map(n=>180-n).join(";");
+    return `<rect x="${x-35}" width="70" rx="6" fill="var(--${c})">${grow("height",v,5)}${grow("y",y,5)}</rect>${txt(x,208,l)}`}).join("")),
+  barrier:([wall,a,b])=>svg(`<rect x="205" y="55" width="14" height="110" rx="4" fill="var(--mute)"/>${txt(212,40,wall)}${dot("good","M30 90 H190 Q190 25 212 25 Q250 25 260 90 H390",4)}${dot("risk","M30 140 H192 Q150 140 120 185",4)}${txt(340,75,a)}${txt(80,205,b)}`)
+});
+
+/* DATA: what a model would supply */
+const built={
+ 0:[
+  {t:"slider",h:"Confidence pushes fear down",anim:"see",clip:[60, 76],said:"The speaker names confidence as the trait that marks future world-class performers. As confidence goes up, fear goes down. A confident person sees opportunity where a fearful one sees threat.",body:"Move the slider. What changes in what you notice?",cite:[[60,"confidence increases fear decreases"]]},
+  {t:"picker",h:"Six ways to win",anim:"six",clip:[76, 125],said:"Talent, effort, differentiation and discipline are four. The fifth is self-awareness: hiring people better than you and managing them well. The sixth is luck, which you can't really control.",body:"Which one do you rely on most? Pick it.",items:[["Talent","Cultivate and shape what you have."],["Effort","Hard work can close the gap with more talented people."],["Differentiation","See the game differently from everyone else."],["Discipline","Be a student of yourself and stick to a process."],["Self-awareness","Hire people better than you and manage them well."],["Luck","Right place, right time. You can't really control it."]],cite:[[76,"six ways to win"]]},
+  {t:"text",h:"Your turn",anim:"stairs",clip:null,said:null,body:"<i>Mentor's question, not from the video:</i> which of the six could you work on this week, and what is one small step?",cite:[]}],
+ 4:[{"t": "quiz", "h": "Same skill, different result", "anim": "fork", "slots": ["Big moment", "Sharper focus", "Rushed, panics"], "clip": [1173, 1226], "said": "Take two competitors with the same skill, love of the game and preparation. In a big moment one focuses better and gets a quiet mind. The other feels rushed, loses body awareness and panics. That is choking.", "body": "What does the speaker say usually separates them?", "options": ["Talent", "Confidence", "Luck"], "right": 1, "why": "The speaker says champions and those who don't close typically differ in confidence.", "cite": [[1189, "same level of skill"]]}, {"t": "picker", "h": "Choking is fear in the body", "anim": "chain", "slots": ["Fear response", "Body changes", "Movement turns rigid", "Plays tight"], "clip": [1226, 1290], "said": "Choking shows up in markets, golf and tennis. It is the fear response: the body changes, movement becomes rigid and the player looks tight.", "body": "Which change would you notice first? Pick one.", "items": [["Eyes", "Pupils dilate, so you can't see the field as well."], ["Hands", "Blood vessels constrict and you lose feeling."], ["Breathing", "It gets short and shallow."], ["Muscles", "They tighten and movement becomes rigid."]], "cite": [[1241, "manifestation of the fear response"]]}, {"t": "picker", "h": "Three parts of the self", "anim": "set", "slots": ["Self-esteem", "Self-concept", "Self-efficacy"], "clip": [1321, 1432], "said": "The speaker separates how you feel about yourself (self-esteem), who you think you are (self-concept) and your belief that you can do the task (self-efficacy). For performance, the last matters most.", "body": "Tap each one.", "items": [["Self-esteem", "How you feel about yourself. The speaker says it has no empirical link with performance."], ["Self-concept", "Your answer to 'who am I?'. Others may describe you differently."], ["Self-efficacy", "Confidence you can measure: a belief that you can do it."]], "cite": [[1340, "performance outcomes"], [1402, "operationalized confidence"]]}, {"t": "quiz", "h": "Fear is the symptom", "anim": "balance", "slots": ["Confidence", "Fear"], "clip": [1432, 1496], "said": "As belief in your ability rises, fear falls. Anxiety is the symptom. Its usual cause is a lack of confidence, so work on the cause.", "body": "You feel nervous before every big presentation. Following this idea, what do you work on?", "options": ["Calming the nerves only", "Building belief that you can do it"], "right": 1, "why": "Anxiety is the symptom; the speaker points to low self-efficacy as the usual cause.", "cite": [[1474, "confidence increases fear decreases"], [1486, "the cause of anxiety is lack"]]}, {"t": "chain", "h": "The maths study", "anim": "barrier", "slots": ["hard problem", "reworks it", "gives up"], "clip": [1558, 1655], "said": "The speaker describes a study of school children with equal maths scores. On hard problems, the more confident ones reworked them and kept going. The less confident gave up and moved on.", "body": "Equal ability, different belief. Choose one.", "paths": [["More confident", "good", ["Hits a hard problem", "Believes it can be done", "Tries another way", "Solves it in the end"]], ["Less confident", "risk", ["Hits a hard problem", "Doubts the ability", "Gives up", "Moves to the next one"]]], "cite": [[1613, "rework the problem"], [1632, "hit a wall and they give up"]]}, {"t": "picker", "h": "How much confidence is right?", "anim": "dial", "slots": ["Too little", "A little extra", "Far too much"], "clip": [1655, 1711], "said": "A little overconfidence lifts skill. Too much leads to delusion and weak effort and accountability. Too little drags real ability down. Confidence should be rooted in competence and work.", "body": "Choose a level.", "items": [["Too little", "Your ability gets pulled down to match your belief."], ["A little extra", "It lifts your skill."], ["Far too much", "Delusion, less work, less accountability, blaming others."]], "cite": [[1655, "little overconfidence is a good thing"]]}],
+ 2:[
+  {t:"compare",h:"Why do you do what you do?",anim:"two",clip:[398, 510],said:"Ask people why they do their work and the answers fall into two groups. One group loves the craft, stays curious and gets more curious as they learn. The other is moved by rewards such as trophies, recognition and attention.",sides:[["good","Mastery orientation","Does it because they love it. Curious. Wants to solve the problem."],["risk","Ego orientation","Does it for what it brings: trophies, attention, approval."]],cite:[[415,"mastery orientation"],[490,"ego orientation"]]},
+  {t:"chain",h:"Now hit a hard problem",anim:"wall",clip:[525, 605],said:"Curious people keep trying to solve the problem. For those seeking approval, each failure feels public. Embarrassment works like a switch that shuts down creativity, motivation and memory.",body:"Guess what happens to each, then choose.",paths:[["Mastery","good",["A hard problem appears","Curiosity takes over","Keeps trying to solve it"]],["Ego","risk",["A hard problem appears","Failure feels public","Embarrassment","Creativity, motivation and memory shut down"]]],cite:[[525,"hit hard problems"],[588,"embarrassment acts like a throw"]]},
+  {t:"loop",h:"The trap for talented people",anim:"trap",clip:[621, 699],said:"Talented people often start for the right reasons and get very good. Attention follows and starts to matter more than the thing itself. When they play badly, they try to force results, and desperation repels.",body:"Even people who start for the right reasons can slide. Watch how.",steps:["Love the craft","Become very good","Get a lot of attention","Attention matters more than the craft","Lose the love, chase the outcome","Desperation pushes results away"],cite:[[621,"very interesting paradox"],[661,"desperation is a repulsive trait"]]},
+  {t:"quiz",h:"Can you spot a future champion early?",anim:"path",clip:[701, 763],said:"You can spot the capacity for excellence, not the outcome. Even the most talented can be knocked off course. Some young athletes the speaker worked with had lost their love of the craft.",body:"If a child shows mastery orientation, is success settled?",options:["Yes","No"],right:1,why:"You can spot potential, not the result. Even very talented people can be knocked off course.",cite:[[732,"you can spot the capacity"]]}]
+};
+const sections=[["0:00","Intro: confidence and winning"],["3:35","What makes a champion?"],["5:02","Mastery vs ego"],["12:45","The mundanity of excellence"],["19:32","Why people choke under pressure"],["28:31","Turning failure into feedback"],["43:51","How environment shapes mindset"],["53:23","Flow state and peak performance"],["1:06:08","Gratitude, entitlement and meaning"],["1:18:00","Why winners don't always come first"],["1:32:10","The playbook for becoming a winner"],["1:52:57","Advice nobody should follow"],["1:55:08","The personal cost of coaching"]];
+
+Object.assign(built,window.GENERATED||{});
+let sec=2,step=0;
+const secs=t=>t.split(":").reduce((a,b)=>a*60+ +b,0);
+const link=(t,label)=>`<a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=4d8dtl9FwMA&t=${t}s">${label} ↗</a>`;
+const clock=t=>Math.floor(t/60)+":"+String(t%60).padStart(2,"0");
+function show(){
+  clearInterval(timer);
+  $("nav").innerHTML=sections.map((s,i)=>`<button data-i="${i}" class="${built[i]?"":"soon"}" aria-pressed="${i===sec}">${s[1]}<br><span class="mute">${s[0]}${built[i]?" · ready":""}</span></button>`).join("");
+  $("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{sec=+b.dataset.i;step=0;show()});
+  const cards=built[sec],c=cards&&cards[step];
+  if(c){
+    $("card").innerHTML=`<h2>${c.h}</h2><div class="split">
+      <div>${c.said?`<p class="label">What was said (in our words)</p><p>${c.said}</p>`:`<p class="label">From your mentor, not the video</p>`}
+        <div class="clip">${c.clip?`<button id="playclip">▶ Hear the exact words (${clock(c.clip[0])}–${clock(c.clip[1])})</button>`:""}</div>
+        <p>${c.cite.map(x=>link(x[0],"Hear it at "+clock(x[0]))).join("")}</p></div>
+      <div class="visual">${c.anim?A[c.anim](c.slots):`<p class="mute">No animation in the set fits this idea. Logged for later.</p>`}<div></div></div></div>`;
+    T[c.t](c,$("card").querySelector(".visual").children[1]);
+    if(matchMedia("(prefers-reduced-motion: reduce)").matches) $("card").querySelector("svg")?.pauseAnimations();
+    if(c.clip) $("playclip").onclick=()=>$("playclip").parentNode.innerHTML=`<iframe title="Clip from the video" allow="autoplay; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/4d8dtl9FwMA?start=${c.clip[0]}&end=${c.clip[1]}&autoplay=1"></iframe>`;
+  }else $("card").innerHTML=`<h2>${sections[sec][1]}</h2><p>Cards for this section are not built yet. In the app, picking it would start building them.</p>${link(secs(sections[sec][0]),"Watch this section")}`;
+  $("dots").innerHTML=(cards||[]).map((_,i)=>`<span class="${i===step?"on":""}"></span>`).join("");
+  $("back").disabled=!cards||step===0;
+  $("next").disabled=!cards||step===cards.length-1;
+}
+$("back").onclick=()=>{step--;show()};
+$("next").onclick=()=>{step++;show()};
+show();
+</script>
+</body>
+</html>

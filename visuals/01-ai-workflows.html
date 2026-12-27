@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 1: AI workflows</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mute:#5b6576;--line:#d8dde6;--code:#e4f0ff;--codeb:#2f6fbf;--model:#f1e8ff;--modelb:#7a4cc2;--check:#e3f6e8;--checkb:#2c8a4b}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--ink:#e8ebf1;--mute:#a2acbd;--line:#323a48;--code:#16304f;--codeb:#6fa8ef;--model:#2e2247;--modelb:#b794f0;--check:#163625;--checkb:#63c586}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:32px 18px 60px}
+h1{margin:0 0 4px;font-size:30px}
+h2{margin:40px 0 12px;font-size:21px}
+p{margin:6px 0}
+.mute{color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}
+.box{border:2px solid var(--line);border-radius:9px;padding:7px 12px;background:var(--card);text-align:center}
+.code{background:var(--code);border-color:var(--codeb)}
+.model{background:var(--model);border-color:var(--modelb)}
+.check{background:var(--check);border-color:var(--checkb)}
+.arr{color:var(--mute);font-weight:700}
+.stack{display:flex;flex-direction:column;gap:6px}
+ol.steps{list-style:none;padding:0;margin:0;counter-reset:s}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 14px 46px}
+ol.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--model);border:2px solid var(--modelb);text-align:center;line-height:26px;font-weight:700}
+ol.steps li:not(:last-child)::after{content:"";position:absolute;left:14px;top:32px;bottom:2px;width:2px;background:var(--line)}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:620px}
+th,td{border:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:8px}
+summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<p class="mute">Building AI agents · Recap sheet</p>
+<h1>Lesson 1: AI workflows</h1>
+<p><b>One line:</b> start with a fixed set of steps you control, and add freedom only when you need it.</p>
+
+<h2>Workflow or agent?</h2>
+<div class="grid">
+  <div class="card">
+    <b>Workflow: you decide the path</b>
+    <div class="flow"><span class="box">A</span><span class="arr">→</span><span class="box">B</span><span class="arr">→</span><span class="box">C</span><span class="arr">→</span><span class="box check">Done</span></div>
+    <p class="mute">Predictable. Easy to find which step failed.</p>
+  </div>
+  <div class="card">
+    <b>Agent: the model decides the path</b>
+    <div class="flow"><span class="box">Goal</span><span class="arr">→</span><span class="box model">Pick action</span><span class="arr">→</span><span class="box">See result</span><span class="arr">↺ repeat</span></div>
+    <p class="mute">Flexible. Use when steps can't be known in advance.</p>
+  </div>
+</div>
+
+<h2>The five patterns</h2>
+<div class="grid">
+  <div class="card"><b>1. Chain</b>
+    <div class="flow"><span class="box">A</span><span class="arr">→</span><span class="box">B</span><span class="arr">→</span><span class="box">C</span></div>
+    <p class="mute">Each step needs the one before.</p></div>
+  <div class="card"><b>2. Router</b>
+    <div class="flow"><span class="box model">Sort</span><span class="arr">→</span><span class="stack"><span class="box">Tutorial path</span><span class="box">Interview path</span></span></div>
+    <p class="mute">Inputs differ in kind.</p></div>
+  <div class="card"><b>3. Parallel</b>
+    <div class="flow"><span class="box">Split</span><span class="arr">→</span><span class="stack"><span class="box">Part 1</span><span class="box">Part 2</span><span class="box">Part 3</span></span><span class="arr">→</span><span class="box">Merge</span></div>
+    <p class="mute">Parts don't depend on each other.</p></div>
+  <div class="card"><b>4. Orchestrator</b>
+    <div class="flow"><span class="box model">Planner</span><span class="arr">⇄</span><span class="stack"><span class="box">Worker ?</span><span class="box">Worker ?</span></span></div>
+    <p class="mute">Subtasks are only known while running.</p></div>
+  <div class="card"><b>5. Evaluator loop</b>
+    <div class="flow"><span class="box model">Make</span><span class="arr">→</span><span class="box check">Judge</span><span class="arr">→</span><span class="box model">Fix</span><span class="arr">↺</span></div>
+    <p class="mute">You can say clearly what "good" means.</p></div>
+</div>
+
+<h2>How to build one</h2>
+<div class="card">
+<ol class="steps">
+  <li><b>Define the end.</b> What goes in, and what does a good result look like?</li>
+  <li><b>Do it by hand once.</b> Notice every decision you make.</li>
+  <li><b>Cut it into steps.</b> One job each.</li>
+  <li><b>Describe each step.</b> Input, output, and who does it.</li>
+  <li><b>Add checks</b> after any step that can fail.</li>
+  <li><b>Try three different inputs</b> before improving anything.</li>
+</ol>
+</div>
+
+<h2>Code or model?</h2>
+<div class="grid">
+  <div class="card code"><b>Code</b><p>There is one right answer.</p><p class="mute">Fetch a transcript, save a file, count words.</p></div>
+  <div class="card model"><b>Model</b><p>It takes judgement.</p><p class="mute">Pick key ideas, explain simply, choose a diagram.</p></div>
+</div>
+
+<h2>Your exercise: the video explainer</h2>
+<p>First answer: <b>after watching a video, what should your reader be able to do?</b></p>
+<div class="wrap card">
+<table>
+<tr><th>Step</th><th>Input</th><th>Output</th><th>Code or model</th><th>How do I know it worked?</th></tr>
+<tr><td>1. Get transcript</td><td>Video link</td><td>Text with timestamps</td><td class="code">Code</td><td>Not empty, covers the whole video</td></tr>
+<tr><td>2.</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>3.</td><td></td><td></td><td></td><td></td></tr>
+<tr><td>4.</td><td></td><td></td><td></td><td></td></tr>
+</table>
+</div>
+
+<h2>Quick recall (answer, then click)</h2>
+<details><summary>What is the difference between a workflow and an agent?</summary><p>In a workflow you decide the next step. In an agent the model decides.</p></details>
+<details><summary>Which pattern do you start with?</summary><p>A chain. Add another only to fix a failure you have seen.</p></details>
+<details><summary>When should a step be plain code?</summary><p>When there is one right answer.</p></details>
+<details><summary>What do you do before writing any automation?</summary><p>Define the good result, then do the task by hand once.</p></details>
+</main>
+</body>
+</html>

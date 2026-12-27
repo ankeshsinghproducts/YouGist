@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How RAG works</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mute:#5b6576;--line:#d8dde6;--a:#2f6fbf;--b:#2c8a4b;--c:#c98a12;--hit:#c23b5a}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--ink:#e8ebf1;--mute:#a2acbd;--line:#323a48;--a:#6fa8ef;--b:#63c586;--c:#e2ac45;--hit:#ff7b98}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,sans-serif}
+main{max-width:820px;margin:auto;padding:28px 18px 60px}
+h1{margin:0 0 4px}
+h2{margin:34px 0 6px;font-size:20px}
+.mute{color:var(--mute)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;margin:0 6px 6px 0}
+button[aria-pressed="true"]{border-color:var(--hit);box-shadow:inset 0 0 0 1px var(--hit)}
+.s{padding:2px 3px;border-radius:4px}
+.k0{background:color-mix(in srgb,var(--a) 25%,transparent)}
+.k1{background:color-mix(in srgb,var(--b) 25%,transparent)}
+.k2{background:color-mix(in srgb,var(--c) 30%,transparent)}
+.ov{outline:2px dashed var(--hit)}
+svg{width:100%;height:auto;display:block}
+svg text{fill:var(--ink);font-size:13px}
+svg circle{transition:r .4s,opacity .4s}
+svg line{stroke:var(--hit);stroke-width:2;stroke-dasharray:6 5;animation:run 1s linear infinite}
+@keyframes run{to{stroke-dashoffset:-22}}
+@media (prefers-reduced-motion:reduce){svg line{animation:none}}
+.chip{border-left:4px solid var(--hit);padding:4px 10px;margin:6px 0;background:var(--bg);border-radius:4px}
+</style>
+</head>
+<body>
+<main>
+<h1>How RAG works</h1>
+<p>RAG means: <b>look it up first, then answer</b>.</p>
+
+<h2>1. Chunking: cut the document into pieces</h2>
+<p class="mute">Change the size and watch the pieces change.</p>
+<div class="card">
+  <label>Sentences per chunk: <b id="n">2</b> <input id="size" type="range" min="1" max="3" value="2"></label>
+  <label style="margin-left:14px"><input id="overlap" type="checkbox"> Overlap by one sentence</label>
+  <p id="doc"></p>
+  <p class="mute" id="count"></p>
+</div>
+
+<h2>2. Embeddings: place pieces by meaning</h2>
+<p class="mute">Each dot is a chunk. Similar meanings sit close together. <b>Guess which three dots will light up</b>, then pick a question.</p>
+<div id="qs"></div>
+<div class="card"><svg id="map" viewBox="0 0 700 360" role="img" aria-label="Map of chunks grouped by meaning"></svg></div>
+
+<h2>3. Retrieval: hand the closest pieces to the model</h2>
+<div class="card" id="out"><span class="mute">Pick a question above.</span></div>
+
+<p class="mute">Simplified picture: real embeddings have hundreds or thousands of dimensions, and these dot positions were placed by hand.</p>
+</main>
+<script>
+const sentences=["Staff get 24 days of paid leave a year.","Unused leave carries over up to 5 days.","Ask your manager two weeks ahead.","Sick leave needs no advance notice.","After three sick days, send a doctor's note.","Sick leave does not carry over."];
+const $=id=>document.getElementById(id);
+function chunk(){
+  const size=+$("size").value, over=$("overlap").checked && size>1, step=over?size-1:size;
+  $("overlap").disabled=size===1;
+  $("n").textContent=size;
+  const owner=sentences.map(()=>[]);
+  let count=0;
+  for(let i=0;i<sentences.length;i+=step){
+    for(let j=i;j<Math.min(i+size,sentences.length);j++) owner[j].push(count);
+    count++;
+    if(i+size>=sentences.length) break;
+  }
+  $("doc").innerHTML=sentences.map((s,i)=>`<span class="s k${owner[i][0]%3}${owner[i].length>1?" ov":""}">${s}</span>`).join(" ");
+  $("count").textContent=count+" chunks."+(over?" Dashed sentences belong to two chunks, so an idea isn't cut in half.":"");
+}
+$("size").oninput=$("overlap").onchange=chunk; chunk();
+
+const dots=[
+ ["24 days paid leave",140,80,"a"],["5 days carry over",200,115,"a"],["Ask two weeks ahead",110,170,"a"],
+ ["Hotel limit per night",540,85,"b"],["Claim within 30 days",500,135,"b"],["Economy flights only",545,180,"b"],
+ ["Lock your laptop",300,270,"c"],["Report a lost device",360,305,"c"],["Change passwords",420,265,"c"]];
+const groups=[["Leave",100,45],["Travel",540,45],["Security",330,345]];
+const questions=[["How much holiday do I get?",165,105],["Can I claim my hotel bill?",535,115],["My laptop was stolen!",355,285]];
+function draw(q){
+  const near=q?dots.map((d,i)=>[Math.hypot(d[1]-q[1],d[2]-q[2]),i]).sort((x,y)=>x[0]-y[0]).slice(0,3).map(x=>x[1]):[];
+  let s=groups.map(g=>`<text x="${g[1]}" y="${g[2]}" style="font-weight:700">${g[0]}</text>`).join("");
+  near.forEach(i=>s+=`<line x1="${q[1]}" y1="${q[2]}" x2="${dots[i][1]}" y2="${dots[i][2]}"/>`);
+  dots.forEach((d,i)=>{const hit=near.includes(i);
+    s+=`<circle cx="${d[1]}" cy="${d[2]}" r="${hit?11:7}" style="fill:var(--${d[3]});opacity:${q&&!hit?.3:1}"><title>${d[0]}</title></circle><text x="${d[1]+13}" y="${d[2]+4}" opacity="${q&&!hit?.4:1}">${d[0]}</text>`});
+  if(q) s+=`<circle cx="${q[1]}" cy="${q[2]}" r="9" style="fill:var(--hit)"/><text x="${q[1]-30}" y="${q[2]+28}" style="font-weight:700">Your question</text>`;
+  $("map").innerHTML=s;
+  if(q) $("out").innerHTML=`<b>Sent to the model:</b><div class="chip">Question: ${q[0]}</div>`+near.map(i=>`<div class="chip">Chunk: ${dots[i][0]}</div>`).join("")+`<p>The model answers using these pieces, not from memory alone.</p>`;
+}
+questions.forEach(q=>{const b=document.createElement("button");b.textContent=q[0];b.setAttribute("aria-pressed","false");
+  b.onclick=()=>{document.querySelectorAll("#qs button").forEach(x=>x.setAttribute("aria-pressed",x===b));draw(q)};$("qs").appendChild(b)});
+draw(null);
+</script>
+</body>
+</html>

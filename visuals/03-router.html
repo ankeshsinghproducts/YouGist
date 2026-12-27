@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lesson 3: The router</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mute:#5b6576;--line:#d8dde6;--code:#e4f0ff;--codeb:#2f6fbf;--model:#f1e8ff;--modelb:#7a4cc2;--you:#fff1d6;--youb:#c98a12}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--ink:#e8ebf1;--mute:#a2acbd;--line:#323a48;--code:#16304f;--codeb:#6fa8ef;--model:#2e2247;--modelb:#b794f0;--you:#3b2d0e;--youb:#e2ac45}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:32px 18px 60px}
+h1{margin:0 0 4px;font-size:30px}
+h2{margin:40px 0 12px;font-size:21px}
+.mute{color:var(--mute)}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.box{border:2px solid var(--line);border-radius:9px;padding:8px 12px;background:var(--card)}
+.code{background:var(--code);border-color:var(--codeb)}
+.model{background:var(--model);border-color:var(--modelb)}
+.you{background:var(--you);border-color:var(--youb)}
+.arr{color:var(--mute);font-weight:700}
+.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+table{width:100%;border-collapse:collapse;min-width:560px}
+th,td{border:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:8px}
+summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<p class="mute">Building AI agents · Recap sheet</p>
+<h1>Lesson 3: The router</h1>
+<p><b>One line:</b> look at the video first, pick one lead skill and up to two supporting skills, then run the same pipeline.</p>
+
+<h2>Router or orchestrator?</h2>
+<div class="wrap"><table>
+<tr><th>Multi-skill router</th><td>Picks 1 to 3 skills from a list you wrote. <b>We use this.</b></td></tr>
+<tr><th>Orchestrator</th><td>Invents subtasks while running.</td></tr>
+</table></div>
+
+<h2>How a video is routed</h2>
+<div class="flow">
+<span class="box code">Title, description, transcript samples</span><span class="arr">→</span>
+<span class="box model">Router: lead, supporting, reason</span><span class="arr">→</span>
+<span class="box you">You confirm or change</span><span class="arr">→</span>
+<span class="box">Same pipeline + chosen skills</span>
+</div>
+
+<h2>Lead and supporting skills</h2>
+<p class="mute">Example: impact of AI on global trade and tariffs</p>
+<div class="flow"><span class="box model">Lead: Geopolitics<br><span class="mute">card order, tone, main visuals</span></span><span class="arr">+</span><span class="box">Supporting: AI and tech<br><span class="mute">concepts and visuals</span></span></div>
+<div class="wrap" style="margin-top:12px"><table>
+<tr><th>1</th><td>One lead, at most two supporting.</td></tr>
+<tr><th>2</th><td>The lead wins any conflict.</td></tr>
+<tr><th>3</th><td>Accuracy checks from every loaded skill apply.</td></tr>
+<tr><th>4</th><td>General stands alone, with simple visuals, when nothing else fits.</td></tr>
+<tr><th>5</th><td>A section can have its own lead.</td></tr>
+<tr><th>6</th><td>Unsure cases go to General and are written to an audit file, which shows the next skill to build.</td></tr>
+</table></div>
+
+<h2>The profiles</h2>
+<div class="wrap"><table>
+<tr><th></th><th>Psychology and behaviour</th><th>AI and tech</th><th>Politics and geopolitics</th></tr>
+<tr><th>Learner wants</th><td>To apply it</td><td>To understand how it works</td><td>To weigh the arguments</td></tr>
+<tr><th>Main visuals</th><td>Loops, contrasts, scenarios</td><td>Animated flows, interactive demos</td><td>Timelines, actor maps, side-by-side views</td></tr>
+<tr><th>Recall card</th><td>When did this happen to you?</td><td>Predict what happens next</td><td>What would the other side say?</td></tr>
+<tr><th>Key check</th><td>Story or research finding?</td><td>Is the mechanism correct?</td><td>Is each opinion credited to its speaker?</td></tr>
+</table></div>
+<p class="mute">General covers videos that fit none of these, using simple visuals.</p>
+
+<h2>Locked visual types</h2>
+<div class="flow"><span class="box">Diagrams</span><span class="box">Animation</span><span class="box">Interactive visuals</span></div>
+<p class="mute">The model picks a template and supplies the data. Code draws it.</p>
+
+<h2>Quick recall (answer, then click)</h2>
+<details><summary>Why one pipeline instead of three?</summary><p>A bug gets fixed once, not three times.</p></details>
+<details><summary>Why let the user confirm the path?</summary><p>A wrong route spoils every card after it.</p></details>
+<details><summary>Why does one skill have to lead?</summary><p>So rules from different skills do not clash.</p></details>
+</main>
+</body>
+</html>

@@ -1,0 +1,58 @@
+# YouGist: plan to version 1
+
+YouGist turns a video link into visual learning cards. It is also a way to learn workflow and agent harness design.
+
+**Done means:** a local browser app plus a git repo others run with their own Claude Code.
+**Video types:** Psychology, AI tutorial, General.
+**Must-haves:** faithfulness checker, animation on most cards, brief and recap screens, saved progress.
+**How we work:** you type the code (new to Python and JavaScript), a bit most days.
+
+```
+link → transcript (saved) → router → brief + sections → you pick
+     → generate cards → code checks → faithfulness check → save → show → recap
+```
+
+Each step: one idea explained → small snippet → you type and run it → review → commit.
+Existing animation and card drawing code is copied across by Claude.
+
+## Already done
+- [x] Lessons: workflows, learning design, interactive visuals, router
+- [x] Card design: section picker, text left, animation and activity right, clip player
+- [x] 10 animations, 5 activities
+- [x] Context files: base, psychology, ai-tutorial
+- [x] generate.py: transcript → Claude → code checks → one retry → log
+
+## A. Safety net
+- [ ] 1. git repo and .gitignore. *Done when:* first commit exists
+- [ ] 2. Read through generate.py. *Done when:* you can explain each function
+
+## B. Any video
+- [ ] 3. agent/transcript.py: link → id, title, saved transcript. *Done when:* second run reads from disk
+- [ ] 4. agent/context/general.md. *Done when:* cards from a non-psychology video read well
+- [ ] 5. router.md + router.py: 1 lead, up to 2 supporting. *Done when:* 3 videos route as expected, unsure ones logged
+- [ ] 6. map.py: brief and section list. *Done when:* sections are sensible next to creator chapters
+- [ ] 7. generate.py takes theme and skills from 5 and 6. *Done when:* any section of any test video generates
+
+## C. The app
+- [ ] 8. server.py on 127.0.0.1, with input checks. *Done when:* browser gets saved JSON
+- [ ] 9. app/ page: link box and brief. *Done when:* pasting a link shows the brief
+- [ ] 10. Section picker and cards from JSON. *Done when:* picking a section generates and shows it
+- [ ] 11. Saved sections, progress, recap. *Done when:* reopening is instant, no model call
+
+## D. Quality
+- [ ] 12. Faithfulness checker (text, labels, activities). *Done when:* it flags the added theme line and the "two points, one given" card
+- [ ] 13. Small test set and animation score. *Done when:* 3 videos, 2 runs each, most cards animated with shapes you accept
+
+## E. Share
+- [ ] 14. README, requirements.txt, clear errors, generate.py creates agent/logs/ itself (git ignores it). *Done when:* a fresh clone runs from the README
+- [ ] 15. Check Anthropic's current terms for apps using a person's Claude login, then decide whether to publish
+
+## Rules
+- One step at a time, committed before the next.
+- Videos without captions are out of scope for version 1.
+
+## Later
+- Politics skill, hosted website, podcasts outside YouTube
+
+## Final check
+Fresh clone → README → a link of each video type → brief and sections → pick → cards pass both checks → reopen with no new call → recap.

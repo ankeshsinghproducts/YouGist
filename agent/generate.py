@@ -1,0 +1,83 @@
+"""One section in, checked cards out.  usage: python agent/generate.py <video_id> <section_no> <start> <end> <lead_skill>"""
+import json, re, shutil, subprocess, sys, datetime
+from pathlib import Path
+from youtube_transcript_api import YouTubeTranscriptApi
+
+ROOT = Path(__file__).resolve().parent
+ANIMS = {"cycle": (3, 6), "chain": (3, 4), "fork": (3, 3), "barrier": (3, 3), "balance": (2, 2),
+         "contrast": (4, 4), "growth": (3, 5), "hub": (3, 7), "set": (2, 4), "dial": (3, 3)}
+NEEDS = {"quiz": ("body", "options", "right", "why"), "picker": ("body", "items"),
+         "chain": ("body", "paths"), "compare": ("sides",), "text": ("body",)}
+norm = lambda t: " ".join(re.sub(r"\[[^\]]*\]|>>|[^a-z0-9' ]", " ", t.lower()).split())
+
+def clean(v):  # model text goes into a web page, so no markup gets through
+    if isinstance(v, str): return v.replace("<", "").replace(">", "")
+    if isinstance(v, list): return [clean(x) for x in v]
+    if isinstance(v, dict): return {k: clean(x) for k, x in v.items()}
+    return v
+
+def check(cards, lines, start, end):
+    errors = []
+    speech = norm(" ".join(x["text"] for x in lines))
+    if not 1 <= len(cards) <= 8: errors.append("expected 1 to 8 cards")
+    for n, c in enumerate(cards, 1):
+        bad = lambda msg: errors.append(f"card {n}: {msg}")
+        for k in ("h", "said", "t", "clip", "cite", "anim"):
+            if k not in c: bad(f"missing {k}")
+        if c.get("t") not in NEEDS: bad("unknown activity")
+        else: [bad(f"missing {k}") for k in NEEDS[c["t"]] if k not in c]
+        a = c.get("anim")
+        if a is not None:
+            if a not in ANIMS: bad(f"unknown animation {a}")
+            else:
+                lo, hi = ANIMS[a]; s = c.get("slots") or []
+                if not lo <= len(s) <= hi: bad(f"{a} needs {lo}-{hi} slots")
+                if any(len(str(x)) > 18 for x in s): bad("slot label over 18 characters")
+        clip = c.get("clip") or [0, 0]
+        if not (start <= clip[0] < clip[1] <= end): bad("clip outside the section")
+        if not c.get("cite"): bad("no citation")
+        for t, phrase in c.get("cite", []):
+            near = norm(" ".join(x["text"] for x in lines if t - 8 <= x["start"] <= t + 25))
+            if norm(phrase) not in near: bad(f'cite "{phrase}" not found near {t}s')
+        words = norm(c.get("said", "")).split()
+        if any(" ".join(words[i:i + 12]) in speech for i in range(len(words) - 11)):
+            bad("said copies the speech; use your own words")
+    return errors
+
+def ask(system, user):
+    r = subprocess.run([shutil.which("claude"), "-p", "--tools", "", "--strict-mcp-config", "--setting-sources", "",
+                        "--no-session-persistence", "--system-prompt", system],
+                       input=user, capture_output=True, text=True, encoding="utf-8", timeout=600)
+    if r.returncode: sys.exit("Claude call failed: " + (r.stderr or r.stdout)[:500])
+    return r.stdout
+
+def main():
+    vid, section, start, end, skill = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
+    if not re.fullmatch(r"[\w-]{11}", vid): sys.exit("bad video id")
+    lines = [x for x in YouTubeTranscriptApi().fetch(vid, languages=["en", "hi"]).to_raw_data() if start <= x["start"] < end]
+    system = "\n\n".join((ROOT / "context" / f).read_text(encoding="utf-8") for f in ("base.md", f"{skill}.md"))
+    user = ("Main theme of the video: train your brain to win.\n"
+            f"Section runs from {start}s to {end}s.\n<transcript>\n"
+            + "\n".join(f'{int(x["start"])} {x["text"]}' for x in lines) + "\n</transcript>")
+    feedback = ""
+    for attempt in (1, 2):
+        reply = ask(system, user + feedback)
+        try:
+            cards = clean(json.loads(reply[reply.index("{"):reply.rindex("}") + 1])["cards"])
+            errors = check(cards, lines, start, end)
+        except (ValueError, KeyError, TypeError) as e:
+            cards, errors = [], [f"reply was not in the format: {e}"]
+        with open(ROOT / "logs" / "audit.jsonl", "a", encoding="utf-8") as log:
+            log.write(json.dumps({"date": datetime.date.today().isoformat(), "video": vid, "section": section,
+                                  "attempt": attempt, "errors": errors,
+                                  "animations": [c.get("anim") for c in cards]}) + "\n")
+        print(f"attempt {attempt}: {len(cards)} cards, {len(errors)} problems", *errors, sep="\n  ")
+        if not errors: break
+        feedback = "\n\nYour last reply failed these checks, so fix them and reply again:\n" + "\n".join(errors) + "\nLast reply:\n" + reply
+    else:
+        sys.exit("still failing; nothing written")
+    out = ROOT.parent / "visuals" / f"generated-{section}.js"
+    out.write_text(f"window.GENERATED=Object.assign(window.GENERATED||{{}},{{{section}:{json.dumps(cards)}}});\n", encoding="utf-8")
+    for c in cards: print(f'- {c["h"]} | {c["anim"]} | {c["t"]}')
+
+main()

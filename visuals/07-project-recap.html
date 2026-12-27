@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project recap</title>
+<style>
+:root{--bg:#fafaf8;--card:#fff;--ink:#1c1c1a;--dim:#6b6b66;--line:#e4e4de;--acc:#2f6f5e;--todo:#a35b1f}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--card:#1f1f1d;--ink:#ecece6;--dim:#a0a099;--line:#33332f;--acc:#6fc2a8;--todo:#e0a164}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:32px 20px 64px}
+h1{margin:0 0 4px;font-size:26px}h2{margin:36px 0 12px;font-size:18px}
+p{margin:0;color:var(--dim)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:8px}
+.box b{display:block}.box a{color:var(--acc)}.box span{color:var(--dim);font-size:14px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.flow div{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--card);font-size:14px}
+.flow div.done{border-color:var(--acc);color:var(--acc)}
+.flow div.todo{border-style:dashed;color:var(--todo)}
+ol{padding-left:20px}li{margin-bottom:8px}
+code{font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>Where the project stands</h1>
+<p>27 December. A link goes in, visual learning cards come out.</p>
+
+<h2>The pipeline</h2>
+<div class="flow">
+<div class="todo">Paste link</div>→<div class="done">Get transcript</div>→<div class="todo">Brief</div>→<div class="todo">Router</div>→<div class="done">Pick section</div>→<div class="done">Generate cards</div>→<div class="done">Code checks</div>→<div class="done">Show cards</div>
+</div>
+<p style="margin-top:8px">Solid = works for the test video. Dashed = not built. Generation is still started by hand from the terminal.</p>
+
+<h2>Lesson pages (visuals/)</h2>
+<div class="box"><b><a href="01-ai-workflows.html">01-ai-workflows.html</a></b><span>Workflow vs agent, the five patterns, how to build one.</span></div>
+<div class="box"><b><a href="02-learning-design.html">02-learning-design.html</a></b><span>How people learn, and the card order.</span></div>
+<div class="box"><b><a href="03-rag-visual-demo.html">03-rag-visual-demo.html</a></b><span>Test of interactive visuals: chunking, embeddings, retrieval.</span></div>
+<div class="box"><b><a href="03-router.html">03-router.html</a></b><span>Multi-skill router: one lead, up to two supporting skills.</span></div>
+
+<h2>Prototypes (visuals/)</h2>
+<div class="box"><b><a href="04-first-cards.html">04-first-cards.html</a></b><span>First cards made by hand.</span></div>
+<div class="box"><b><a href="05-section-explorer.html">05-section-explorer.html</a></b><span>Section picker.</span></div>
+<div class="box"><b><a href="06-text-and-animation.html">06-text-and-animation.html</a></b><span>The current app: text on the left, animation and activity on the right.</span></div>
+<div class="box"><b>generated-3.js</b><span>Cards the model wrote for "The mundanity of excellence". Overwritten on each run.</span></div>
+
+<h2>The agent (agent/)</h2>
+<div class="box"><b>context/base.md</b><span>Mentor role, firm rules, guidance, animation and activity menus.</span></div>
+<div class="box"><b>context/psychology.md, ai-tutorial.md</b><span>Extra guidance for each kind of video.</span></div>
+<div class="box"><b>generate.py</b><span>Sends context and transcript to Claude, checks the reply, retries once.</span></div>
+<div class="box"><b>logs/audit.jsonl</b><span>One line per attempt: errors and animations chosen.</span></div>
+<div class="box"><b>.claude/launch.json</b><span>Starts the local page server on port 8765.</span></div>
+
+<h2>What's next</h2>
+<ol>
+<li><b>Tune one thing:</b> animations. Latest run animated 2 of 5 cards.</li>
+<li><b>Write the General skill file</b> in <code>agent/context/</code>, from your earlier draft.</li>
+<li><b>Write router instructions v2</b>, then build the router and the brief (field, industry).</li>
+<li><b>Connect the app:</b> paste a link, pick a section, generation runs by itself.</li>
+<li><b>Add a second model check</b> for faithfulness, which code checks cannot judge.</li>
+<li><b>Share it:</b> README and git repo. First check Anthropic's rules for apps that run on a person's Claude login.</li>
+</ol>
+</main>
+</body>
+</html>

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Train your brain to win</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mute:#5b6576;--line:#d8dde6;--acc:#2f6fbf;--good:#2c8a4b;--risk:#b4562a}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--ink:#e8ebf1;--mute:#a2acbd;--line:#323a48;--acc:#6fa8ef;--good:#63c586;--risk:#f0915f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.55 "Segoe UI",system-ui,sans-serif}
+.app{display:grid;grid-template-columns:270px 1fr;gap:20px;max-width:1040px;margin:auto;padding:20px}
+header{grid-column:1/-1}
+h1{margin:0;font-size:26px}
+h2{margin:0 0 12px;font-size:22px}
+.mute{color:var(--mute);font-size:15px}
+nav{max-height:75vh;overflow:auto}
+nav button{display:block;width:100%;text-align:left;font-size:15px;margin-bottom:4px}
+nav .soon{color:var(--mute)}
+button{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:9px;padding:8px 12px;cursor:pointer}
+button[aria-pressed="true"]{border-color:var(--acc)}
+button:disabled{opacity:.4;cursor:default}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;min-height:420px}
+.bar{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+.dots span{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--line);margin:0 3px}
+.dots span.on{background:var(--acc)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.tile{background:var(--bg);border-radius:9px;border-top:5px solid var(--c,var(--acc));padding:12px 14px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.meter{height:22px;background:var(--bg);border-radius:11px;overflow:hidden;margin:2px 0 14px}
+.meter i{display:block;height:100%;transition:width .3s}
+.node{border:2px solid var(--c,var(--line));border-radius:10px;padding:7px 12px;text-align:center;margin-top:6px;transition:.3s}
+.node.on{background:var(--c,var(--acc));color:var(--card);transform:scale(1.03)}
+input[type=range]{width:100%}
+a{color:var(--mute);font-size:15px;margin-right:14px}
+@media(max-width:720px){.app{grid-template-columns:1fr}nav{max-height:190px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><p class="mute">Dr. Gio Valiante with Raj Shamani · about 2 hours</p><h1>Train your brain to win</h1></header>
+<nav id="nav" aria-label="Sections"></nav>
+<main>
+  <div class="card" id="card" aria-live="polite"></div>
+  <div class="bar"><button id="back">← Back</button><span class="dots" id="dots"></span><button id="next">Next →</button></div>
+  <p class="mute">Section titles come from the creator's chapters. The speaker's research claims have not been checked.</p>
+</main>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let timer;
+
+/* TEMPLATES: built once, filled with data */
+const T={
+  text:(d,el)=>el.innerHTML=`<p>${d.body}</p>`,
+  compare:(d,el)=>el.innerHTML=`<div class="two">${d.sides.map(s=>`<div class="tile" style="--c:var(--${s[0]})"><b>${s[1]}</b><br>${s[2]}</div>`).join("")}</div>`,
+  slider:(d,el)=>{
+    el.innerHTML=`<p>${d.body}</p><input type="range" min="10" max="90" value="30" aria-label="Confidence">
+    <div>Confidence</div><div class="meter"><i style="background:var(--good)"></i></div>
+    <div>Fear</div><div class="meter"><i style="background:var(--risk)"></i></div><p id="see"></p><p class="mute">The bars show the direction only, not measured amounts.</p>`;
+    const r=el.querySelector("input"),b=el.querySelectorAll("i");
+    (r.oninput=()=>{b[0].style.width=r.value+"%";b[1].style.width=100-r.value+"%";$("see").innerHTML="You are more likely to see <b>"+(r.value>50?"opportunity":"threat")+"</b>."})();
+  },
+  picker:(d,el)=>{
+    el.innerHTML=`<p>${d.body}</p><div class="row">${d.items.map((x,i)=>`<button data-i="${i}" aria-pressed="false">${x[0]}</button>`).join("")}</div><p class="tile" id="info">Choose one.</p>`;
+    el.querySelectorAll("button").forEach(b=>b.onclick=()=>{el.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));$("info").textContent=d.items[b.dataset.i][1]});
+  },
+  chain:(d,el)=>{
+    el.innerHTML=`<p>${d.body}</p><div class="row">${d.paths.map((p,i)=>`<button data-i="${i}">${p[0]}</button>`).join("")}</div><div id="flow"></div>`;
+    el.querySelectorAll("button").forEach(b=>b.onclick=()=>{const p=d.paths[b.dataset.i];play($("flow"),p[2],p[1],false)});
+  },
+  loop:(d,el)=>{
+    el.innerHTML=`<p>${d.body}</p><button>▶ Play</button><div></div>`;
+    const box=el.lastChild;
+    box.innerHTML=d.steps.map(s=>`<div class="node">${s}</div>`).join("");
+    el.querySelector("button").onclick=()=>play(box,d.steps,"risk",true);
+  },
+  quiz:(d,el)=>{
+    el.innerHTML=`<p>${d.body}</p><div class="row">${d.options.map((o,i)=>`<button data-i="${i}">${o}</button>`).join("")}</div><p class="tile" id="ans">Guess first.</p>`;
+    el.querySelectorAll("button").forEach(b=>b.onclick=()=>$("ans").innerHTML=(+b.dataset.i===d.right?"<b>Yes.</b> ":"<b>Not quite.</b> ")+d.why);
+  }
+};
+function play(box,steps,color,light){
+  clearInterval(timer);
+  box.innerHTML="";
+  let i=0;
+  if(light) box.innerHTML=steps.map(s=>`<div class="node" style="--c:var(--${color})">${s}</div>`).join("");
+  const tick=()=>{
+    if(light) [...box.children].forEach((n,k)=>n.classList.toggle("on",k===i));
+    else box.insertAdjacentHTML("beforeend",`<div class="node" style="--c:var(--${color})">${i?"↓ ":""}${steps[i]}</div>`);
+    if(++i>=steps.length) clearInterval(timer);
+  };
+  tick(); timer=setInterval(tick,900);
+}
+
+/* DATA: what a model would supply */
+const built={
+ 0:[
+  {t:"slider",h:"Confidence pushes fear down",body:"Move the slider. What changes in what you notice?",cite:[[60,"confidence increases fear decreases"]]},
+  {t:"picker",h:"Six ways to win",body:"Which one do you rely on most? Pick it.",items:[["Talent","Cultivate and shape what you have."],["Effort","Hard work can close the gap with more talented people."],["Differentiation","See the game differently from everyone else."],["Discipline","Be a student of yourself and stick to a process."],["Self-awareness","Hire people better than you and manage them well."],["Luck","Right place, right time. You can't really control it."]],cite:[[76,"six ways to win"]]},
+  {t:"text",h:"Your turn",body:"<i>Mentor's question, not from the video:</i> which of the six could you work on this week, and what is one small step?",cite:[]}],
+ 2:[
+  {t:"compare",h:"Why do you do what you do?",sides:[["good","Mastery orientation","Does it because they love it. Curious. Wants to solve the problem."],["risk","Ego orientation","Does it for what it brings: trophies, attention, approval."]],cite:[[415,"mastery orientation"],[490,"ego orientation"]]},
+  {t:"chain",h:"Now hit a hard problem",body:"Guess what happens to each, then choose.",paths:[["Mastery","good",["A hard problem appears","Curiosity takes over","Keeps trying to solve it"]],["Ego","risk",["A hard problem appears","Failure feels public","Embarrassment","Creativity, motivation and memory shut down"]]],cite:[[525,"hit hard problems"],[588,"embarrassment acts like a throw"]]},
+  {t:"loop",h:"The trap for talented people",body:"Even people who start for the right reasons can slide. Watch how.",steps:["Love the craft","Become very good","Get a lot of attention","Attention matters more than the craft","Lose the love, chase the outcome","Desperation pushes results away"],cite:[[621,"very interesting paradox"],[661,"desperation is a repulsive trait"]]},
+  {t:"quiz",h:"Can you spot a future champion early?",body:"If a child shows mastery orientation, is success settled?",options:["Yes","No"],right:1,why:"You can spot potential, not the result. Even very talented people can be knocked off course.",cite:[[732,"you can spot the capacity"]]}]
+};
+const sections=[["0:00","Intro: confidence and winning"],["3:35","What makes a champion?"],["5:02","Mastery vs ego"],["12:45","The mundanity of excellence"],["19:32","Why people choke under pressure"],["28:31","Turning failure into feedback"],["43:51","How environment shapes mindset"],["53:23","Flow state and peak performance"],["1:06:08","Gratitude, entitlement and meaning"],["1:18:00","Why winners don't always come first"],["1:32:10","The playbook for becoming a winner"],["1:52:57","Advice nobody should follow"],["1:55:08","The personal cost of coaching"]];
+
+let sec=2,step=0;
+const secs=t=>t.split(":").reduce((a,b)=>a*60+ +b,0);
+const link=(t,label)=>`<a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=4d8dtl9FwMA&t=${t}s">${label} ↗</a>`;
+const clock=t=>Math.floor(t/60)+":"+String(t%60).padStart(2,"0");
+function show(){
+  clearInterval(timer);
+  $("nav").innerHTML=sections.map((s,i)=>`<button data-i="${i}" class="${built[i]?"":"soon"}" aria-pressed="${i===sec}">${s[1]}<br><span class="mute">${s[0]}${built[i]?" · ready":""}</span></button>`).join("");
+  $("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>{sec=+b.dataset.i;step=0;show()});
+  const cards=built[sec],c=cards&&cards[step];
+  if(c){
+    $("card").innerHTML=`<h2>${c.h}</h2><div></div><p>${c.cite.map(x=>link(x[0],"Hear it at "+clock(x[0]))).join("")}</p>`;
+    T[c.t](c,$("card").children[1]);
+  }else $("card").innerHTML=`<h2>${sections[sec][1]}</h2><p>Cards for this section are not built yet. In the app, picking it would start building them.</p>${link(secs(sections[sec][0]),"Watch this section")}`;
+  $("dots").innerHTML=(cards||[]).map((_,i)=>`<span class="${i===step?"on":""}"></span>`).join("");
+  $("back").disabled=!cards||step===0;
+  $("next").disabled=!cards||step===cards.length-1;
+}
+$("back").onclick=()=>{step--;show()};
+$("next").onclick=()=>{step++;show()};
+show();
+</script>
+</body>
+</html>

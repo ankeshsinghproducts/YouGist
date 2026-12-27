@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why you do it decides how you fail</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2430;--mute:#5b6576;--line:#d8dde6;--good:#2c8a4b;--risk:#b4562a}
+@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b2029;--ink:#e8ebf1;--mute:#a2acbd;--line:#323a48;--good:#63c586;--risk:#f0915f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 "Segoe UI",system-ui,sans-serif}
+main{max-width:680px;margin:auto;padding:28px 18px 60px}
+h1{font-size:28px;line-height:1.3;margin:4px 0}
+h2{font-size:21px;margin:0 0 10px}
+.mute{color:var(--mute);font-size:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:18px}
+.cite{display:inline-block;margin-top:12px;font-size:15px;color:var(--mute)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.side{border-top:5px solid var(--good);background:var(--bg);border-radius:8px;padding:12px 14px}
+.side.risk{border-color:var(--risk)}
+button{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:9px;padding:8px 14px;margin:0 8px 8px 0;cursor:pointer}
+button[aria-pressed="true"]{border-color:var(--c)}
+.step{border:2px solid var(--c);border-radius:10px;padding:10px 14px;text-align:center;animation:in .45s both}
+.down{text-align:center;color:var(--mute);animation:in .45s both}
+@keyframes in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.step,.down{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<p class="mute">North star: <b>train your brain to win</b> · Section 1 sample</p>
+<h1>Why you do it decides what happens when you fail</h1>
+<p class="mute">Dr. Gio Valiante with Raj Shamani</p>
+
+<section>
+<h2>1. Why this matters</h2>
+<p>Suppose two people have equal talent. What separates them over many years? One big answer is <b>why they do the work</b>.</p>
+<a class="cite" data-t="398" data-find="why do you do what you do">Hear it at 6:38 ↗</a>
+</section>
+
+<section>
+<h2>2. Two kinds of motivation</h2>
+<div class="two">
+<div class="side"><b>Mastery orientation</b><br>Does it because they love it.<br>Curious. Wants to solve the problem.</div>
+<div class="side risk"><b>Ego orientation</b><br>Does it for what it brings them.<br>Wants trophies, attention, approval.</div>
+</div>
+<a class="cite" data-t="415" data-find="mastery orientation">Hear it at 6:55 ↗</a> ·
+<a class="cite" data-t="490" data-find="ego orientation">at 8:10 ↗</a>
+</section>
+
+<section>
+<h2>3. An example from the video: golf</h2>
+<p>One player plays because it is a great game. Another plays for trophies and recognition. Both may be talented.</p>
+<a class="cite" data-t="501" data-find="they don't play golf">Hear it at 8:21 ↗</a>
+</section>
+
+<section>
+<h2>4. Now hit a hard problem</h2>
+<p>Guess first: what happens to each person? Then choose.</p>
+<button data-p="m" style="--c:var(--good)" aria-pressed="false">Mastery</button>
+<button data-p="e" style="--c:var(--risk)" aria-pressed="false">Ego</button>
+<div id="chain" aria-live="polite"></div>
+<a class="cite" data-t="525" data-find="hit hard problems">Hear it at 8:45 ↗</a> ·
+<a class="cite" data-t="588" data-find="embarrassment acts like a throw">at 9:48 ↗</a>
+</section>
+
+<section>
+<h2>5. Your turn</h2>
+<p class="mute">A question from your mentor, not from the video.</p>
+<p>Think of something you are learning. If nobody ever saw the result, would you still do it? Why?</p>
+</section>
+
+<p class="mute">The speaker says research supports these ideas. We have not checked that research.</p>
+</main>
+<script>
+const paths={m:["var(--good)",["A hard problem appears","Curiosity takes over","Keeps trying to solve it"]],
+e:["var(--risk)",["A hard problem appears","Failure feels public","Embarrassment","Creativity, motivation and memory shut down"]]};
+document.querySelectorAll("button[data-p]").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("button[data-p]").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  const [c,steps]=paths[b.dataset.p];
+  document.getElementById("chain").innerHTML=steps.map((s,i)=>(i?`<div class="down" style="animation-delay:${i*.5}s">↓</div>`:"")+`<div class="step" style="--c:${c};animation-delay:${i*.5}s">${s}</div>`).join("");
+});
+document.querySelectorAll("a[data-t]").forEach(a=>{a.href="https://www.youtube.com/watch?v=4d8dtl9FwMA&t="+a.dataset.t+"s";a.target="_blank";a.rel="noopener"});
+</script>
+</body>
+</html>
