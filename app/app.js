@@ -58,22 +58,29 @@ function fail(box,message,again){
 
 /* ---------- home ---------- */
 async function home(me,anchor){
-  view.innerHTML=`<div class="hero"><h1>Turn long videos into short lessons</h1>
-    <p>Paste a YouTube link. YouGist splits it into sections, explains each one with animated cards, then checks that you got it.</p>
-    <form id="f"><input id="link" placeholder="Paste a YouTube link" aria-label="YouTube link" required><button class="primary">Make my lesson</button></form>
-    <p id="msg" class="mute" role="status">Works with videos that have English or Hindi captions.</p></div>
-
-    <section class="section" id="videos" hidden><h2>Your videos</h2><div class="rows" id="list"></div></section>
+  view.innerHTML=`<div class="hero">
+    <div><h1>Turn long videos into <em>short lessons</em></h1>
+      <p class="lead">Paste a YouTube link. YouGist splits it into sections, explains each one with animated cards, then checks that you got it.</p>
+      <form id="f"><input id="link" placeholder="Paste a YouTube link" aria-label="YouTube link" required><button class="primary">Make my lesson</button></form>
+      <p id="msg" class="mute" role="status">Works with videos that have English or Hindi captions.</p>
+      <ul class="facts"><li>Section by section</li><li>Every card links to its clip</li><li>Runs on your computer</li></ul></div>
+    <div class="example" aria-label="Example of how a lesson works"><p class="label">Example · how a lesson works</p>
+      ${A.cycle(["Learn","Check","Re-teach"])}
+      <p><b>You miss a question. What happens?</b></p>
+      <div class="pick">You only see "wrong"</div><div class="pick yes">✓ The idea is explained a different way</div></div></div>
 
     <section class="section" id="how"><h2>How it works</h2><div class="three">
       <div><span class="num">1</span><h3>Paste a link</h3><p>You get a short brief and a list of sections with their times.</p></div>
       <div><span class="num">2</span><h3>Learn a section</h3><p>Read one idea per card, watch it move, and play the speaker's own clip.</p></div>
       <div><span class="num">3</span><h3>Check yourself</h3><p>Answer practical questions. If you miss one, it is explained again in a different way.</p></div></div></section>
 
+    <section class="section" id="videos" hidden><h2>Your videos</h2><div class="grid" id="list"></div></section>
+
     <section class="section"><h2>Why use it</h2><div class="three">
       <div><h3>Start where you need</h3><p>Pick the part you care about instead of sitting through hours.</p></div>
       <div><h3>Remember more</h3><p>Using an idea in a new situation shows whether you really have it.</p></div>
       <div><h3>Check the source</h3><p>Every card links to the moment in the video it came from.</p></div></div></section>`;
+  still();
   $("f").onsubmit=async e=>{
     e.preventDefault();
     try{const {id}=await api("/api/open",{link:$("link").value});location.hash="#/v/"+id}
@@ -85,7 +92,7 @@ async function home(me,anchor){
     $("videos").hidden=false;
     $("list").innerHTML=videos.map(v=>`<a class="row-link" href="#/v/${v.id}"><span class="num">▶</span><span>${v.title||v.id}</span><span>→</span></a>`).join("");
   }
-  /* scroll only now: the video list above "How it works" changes where it sits */
+  /* scroll only now: the video list changes the page height */
   if(anchor) $(anchor)?.scrollIntoView();
 }
 
