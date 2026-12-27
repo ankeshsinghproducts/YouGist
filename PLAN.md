@@ -46,7 +46,7 @@ Each step: what and why in plain language → Claude builds and checks it → yo
 
 ## E. Share
 - [x] 14. README, requirements.txt, clear errors, generate.py creates agent/logs/ itself (git ignores it). *Done when:* a fresh clone runs from the README
-- [ ] 15. Check Anthropic's current terms for apps using a person's Claude login, then decide whether to publish
+- [x] 15. Check Anthropic's current terms for apps using a person's Claude login, then decide whether to publish
 
 ## Rules
 - One step at a time, committed before the next.
