@@ -21,6 +21,16 @@ const saved=path=>api(path).catch(e=>{if(e.status===404)return null;throw e});
 
 /* what you have learned stays in this browser */
 const marks=()=>{try{return JSON.parse(localStorage.getItem("yougist")||"{}")}catch{return {}}};
+const watched=()=>{try{return JSON.parse(localStorage.getItem("yougist-history")||"{}")}catch{return {}}};
+const seen=id=>localStorage.setItem("yougist-history",JSON.stringify({...watched(),[id]:Date.now()}));
+const when=t=>{if(!t)return "";const days=Math.round((new Date().setHours(0,0,0,0)-new Date(t).setHours(0,0,0,0))/864e5);
+  return days<1?"Watched today":days===1?"Watched yesterday":"Watched "+new Date(t).toLocaleDateString(undefined,{day:"numeric",month:"short"})};
+const icon=paths=>`<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+const ICON={link:'<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1"/><path d="M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>',
+  book:'<path d="M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13"/>',
+  check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',redo:'<path d="M20 11a8 8 0 1 0-2 6"/><path d="M20 4v7h-7"/>',
+  cross:'<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>'};
+const badge=name=>`<span class="badge">${icon(ICON[name])}</span>`;
 const mark=(vid,n,result)=>{const m=marks();m[vid+"/"+n]=result;localStorage.setItem("yougist",JSON.stringify(m))};
 
 /* ---------- progress: real stages from the server; movement inside a stage is an estimate ---------- */
@@ -31,8 +41,9 @@ const STAGES={
 };
 async function follow(job,kind,box,me){
   const stages=STAGES[kind];
-  box.innerHTML=`<div class="progress" role="status"><h2></h2><div class="track" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><i></i></div>
-    <ol class="stages" ${stages.length>1?"":"hidden"}>${stages.map(s=>`<li>${s[0]}</li>`).join("")}</ol><p class="mute"></p></div>`;
+  box.innerHTML=`<div class="progress" role="status"><p class="percent">0%</p><h2></h2><div class="track" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <div class="tq"><span class="step"></span><span class="time"></span></div>
+    <ol class="stages" ${stages.length>1?"":"hidden"}>${stages.map(s=>`<li>${s[0]}</li>`).join("")}</ol><p class="mute">The percentage is an estimate. The first time takes a few minutes; after that it opens at once.</p></div>`;
   const q=s=>box.querySelector(s),began=Date.now();
   let shown=0;
   while(me===screen){
@@ -43,9 +54,11 @@ async function follow(job,kind,box,me){
     const stage=j.stage||0,typical=stages[stage][1];
     shown=Math.max(shown,(stage+(j.state==="waiting"?0:.95*(1-Math.exp(-j.seconds/typical))))/stages.length*100);
     q("h2").textContent=j.state==="waiting"?"Waiting for the previous job to finish…":stages[stage][0]+"…";
-    q(".track i").style.width=shown+"%";q(".track").setAttribute("aria-valuenow",Math.round(shown));
+    q(".track i").style.width=shown+"%";q(".track").setAttribute("aria-valuenow",Math.floor(shown));
+    q(".percent").textContent=Math.floor(shown)+"%";q(".step").textContent=`step ${stage+1} of ${stages.length}`;
+    const spent=Math.floor((Date.now()-began)/1000),rest=stages.slice(stage).reduce((sum,x)=>sum+x[1],0)-(j.seconds||0);
+    q(".time").textContent=`${clock(spent)} elapsed · ${rest>0?"about "+clock(Math.round(rest))+" left":"taking longer than usual"}`;
     box.querySelectorAll(".stages li").forEach((li,i)=>{li.className=i<stage?"past":i===stage?"now":"";li.textContent=(i<stage?"✓ ":"")+stages[i][0]});
-    q(".progress p").textContent=`${clock(Math.floor((Date.now()-began)/1000))} so far. The first time usually takes a few minutes; after that it opens at once.`;
     await wait(1000);
   }
   return false;
@@ -64,17 +77,18 @@ async function home(me,anchor){
       <form id="f"><input id="link" placeholder="Paste a YouTube link" aria-label="YouTube link" required><button class="primary">Make my lesson</button></form>
       <p id="msg" class="mute" role="status">Works with videos that have English or Hindi captions.</p>
       <ul class="facts"><li>Section by section</li><li>Every card links to its clip</li><li>Runs on your computer</li></ul></div>
-    <div class="example" aria-label="Example of how a lesson works"><p class="label">Example · how a lesson works</p>
-      ${A.cycle(["Learn","Check","Re-teach"])}
-      <p><b>You miss a question. What happens?</b></p>
-      <div class="pick">You only see "wrong"</div><div class="pick yes">✓ The idea is explained a different way</div></div></div>
+    <div class="example" aria-label="Example of how a lesson works"><p class="label">How a lesson works</p>
+      <ol class="flow"><li>${badge("book")}<b>Learn</b>one idea per card</li><li>${badge("check")}<b>Check</b>a real situation</li><li>${badge("redo")}<b>Re-teach</b>if you miss it</li></ol>
+      <div class="demo"><p><b>You pick a wrong answer. What happens?</b></p>
+        <div class="pick no">${icon(ICON.cross)}<span>You only see "wrong"</span></div>
+        <div class="pick yes">${icon(ICON.check)}<span>The idea is explained a different way</span></div></div></div></div>
 
     <section class="section" id="how"><h2>How it works</h2><div class="three">
-      <div><span class="num">1</span><h3>Paste a link</h3><p>You get a short brief and a list of sections with their times.</p></div>
-      <div><span class="num">2</span><h3>Learn a section</h3><p>Read one idea per card, watch it move, and play the speaker's own clip.</p></div>
-      <div><span class="num">3</span><h3>Check yourself</h3><p>Answer practical questions. If you miss one, it is explained again in a different way.</p></div></div></section>
+      <div>${badge("link")}<h3>Paste a link</h3><p>You get a short brief and a list of sections with their times.</p></div>
+      <div>${badge("book")}<h3>Learn a section</h3><p>Read one idea per card, watch it move, and play the speaker's own clip.</p></div>
+      <div>${badge("check")}<h3>Check yourself</h3><p>Answer practical questions. If you miss one, it is explained again in a different way.</p></div></div></section>
 
-    <section class="section" id="videos" hidden><h2>Your videos</h2><div class="grid" id="list"></div></section>
+    <section class="section" id="videos" hidden><h2>Watch history</h2><div class="grid" id="list"></div></section>
 
     <section class="section"><h2>Why use it</h2><div class="three">
       <div><h3>Start where you need</h3><p>Pick the part you care about instead of sitting through hours.</p></div>
@@ -86,11 +100,12 @@ async function home(me,anchor){
     try{const {id}=await api("/api/open",{link:$("link").value});location.hash="#/v/"+id}
     catch(err){$("msg").textContent=err.message;$("msg").className="error"}
   };
-  const videos=await api("/api/videos").catch(()=>[]);
+  const videos=await api("/api/videos").catch(()=>[]),at=watched();
+  videos.sort((a,b)=>(at[b.id]||0)-(at[a.id]||0));
   if(me!==screen) return;
   if(videos.length){
     $("videos").hidden=false;
-    $("list").innerHTML=videos.map(v=>`<a class="video" href="#/v/${v.id}"><span class="thumb"><img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"></span><span class="name">${v.title||v.id}</span></a>`).join("");
+    $("list").innerHTML=videos.map(v=>`<a class="video" href="#/v/${v.id}"><span class="thumb"><img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"></span><span class="name">${v.title||v.id}</span><span class="meta">${[v.channel,when(at[v.id])].filter(Boolean).join(" · ")}</span></a>`).join("");
     /* offline or removed video: keep the plain tile */
     $("list").querySelectorAll("img").forEach(i=>i.addEventListener("error",()=>i.remove()));
   }
@@ -111,6 +126,7 @@ async function loadVideo(id,me){
 async function overview(me,id){
   const v=await loadVideo(id,me);
   if(!v) return;
+  seen(id);
   const m=v.map,done=marks(),list=m.sections.filter(s=>!s.skip);
   const learned=list.filter(s=>done[id+"/"+s.n]==="learned").length;
   const next=list.find(s=>done[id+"/"+s.n]!=="learned")||list[0];
@@ -135,6 +151,7 @@ async function content(id,n,kind){
 async function section(me,id,n,tab){
   const v=await loadVideo(id,me);
   if(!v) return;
+  seen(id);
   const list=v.map.sections.filter(s=>!s.skip),at=list.findIndex(s=>s.n===+n),s=list[at];
   if(!s){location.hash="#/v/"+id;return}
   view.innerHTML=`<p class="crumbs"><a href="#/">Home</a> / <a href="#/v/${id}">${v.title}</a> / Section ${at+1} of ${list.length}</p>

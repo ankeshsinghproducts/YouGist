@@ -95,7 +95,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/api/videos":
             found = [overview(p.name) for p in DATA.glob("*") if p.is_dir()]
-            return self.send(200, [{"id": v["id"], "title": v["title"]} for v in found if v])
+            return self.send(200, [{"id": v["id"], "title": v["title"], "channel": v["channel"]} for v in found if v])
         if m := re.fullmatch(r"/api/job/([\w-]{11}(?:/(?:cards|quiz)/\d{1,3})?)", path, re.ASCII):
             return self.send(200, report(m[1]))
         if m := re.fullmatch(r"/api/video/([\w-]{11})", path, re.ASCII):
