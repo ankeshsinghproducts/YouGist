@@ -90,7 +90,9 @@ async function home(me,anchor){
   if(me!==screen) return;
   if(videos.length){
     $("videos").hidden=false;
-    $("list").innerHTML=videos.map(v=>`<a class="row-link" href="#/v/${v.id}"><span class="num">▶</span><span>${v.title||v.id}</span><span>→</span></a>`).join("");
+    $("list").innerHTML=videos.map(v=>`<a class="video" href="#/v/${v.id}"><span class="thumb"><img src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"></span><span class="name">${v.title||v.id}</span></a>`).join("");
+    /* offline or removed video: keep the plain tile */
+    $("list").querySelectorAll("img").forEach(i=>i.addEventListener("error",()=>i.remove()));
   }
   /* scroll only now: the video list changes the page height */
   if(anchor) $(anchor)?.scrollIntoView();

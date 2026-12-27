@@ -14,7 +14,7 @@ PORT = 8765
 APP, OLD = ROOT.parent / "app", ROOT.parent / "visuals"
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css"}
 CSP = ("default-src 'self'; style-src 'self' 'unsafe-inline'; "
-       "frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'")
+       "img-src https://i.ytimg.com; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'none'")
 
 jobs, lock = {}, threading.Lock()
 workers = ThreadPoolExecutor(max_workers=2)  # at most two model calls at once
