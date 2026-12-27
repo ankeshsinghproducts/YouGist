@@ -2,3 +2,4 @@ data/
 __pycache__/
 agent/logs/
 visuals/generated-*.js
+*.mp4
