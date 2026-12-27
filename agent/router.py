@@ -1,6 +1,6 @@
 """Which skills handle this video?  usage: python agent/router.py <link>"""
 import datetime, json, sys
-from generate import ROOT, ask, clean
+from generate import ROOT, ModelError, ask, clean
 from transcript import DATA, load
 
 SKILLS = ("psychology", "ai-tutorial", "general")  # each has a file in context/
@@ -58,7 +58,7 @@ if __name__ == "__main__":
     if len(sys.argv) != 2: sys.exit("usage: python agent/router.py <link>")
     try:
         video, choice = route(sys.argv[1])
-    except ValueError as e:
+    except (ValueError, ModelError) as e:
         sys.exit(str(e))
     print(video["title"])
     print(f'lead: {choice["lead"]} | supporting: {", ".join(choice["supporting"]) or "none"} | sure: {choice["sure"]}')

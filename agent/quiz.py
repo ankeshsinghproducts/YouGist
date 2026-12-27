@@ -1,6 +1,6 @@
 """A learning check for one section.  usage: python agent/quiz.py <link> <section number from map.py>"""
 import datetime, json, sys
-from generate import ROOT, anim_errors, ask, cite_errors, clean
+from generate import ROOT, ModelError, anim_errors, ask, cite_errors, clean
 from map import build
 from router import route
 
@@ -59,17 +59,17 @@ def make(link, number):
         feedback = "\n\nYour last reply failed these checks, so fix them and reply again:\n" + "\n".join(errors) + "\nLast reply:\n" + reply
     else:
         raise ValueError("Still failing; nothing written.")
-    data = {"video": video["id"], "title": section["title"], "questions": questions}
-    name = f'generated-check-{video["id"]}-{number}.js'
-    (ROOT.parent / "visuals" / name).write_text(f"window.CHECK={json.dumps(data)};\n", encoding="utf-8")
-    return video["id"], questions
+    return {"video": video["id"], "title": section["title"], "questions": questions}
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     if len(sys.argv) != 3 or not sys.argv[2].isdigit(): sys.exit("usage: python agent/quiz.py <link> <section number>")
     try:
-        vid, questions = make(sys.argv[1], int(sys.argv[2]))
-    except ValueError as e:
+        data = make(sys.argv[1], int(sys.argv[2]))
+    except (ValueError, ModelError) as e:
         sys.exit(str(e))
+    vid, questions = data["video"], data["questions"]
+    name = f"generated-check-{vid}-{int(sys.argv[2])}.js"
+    (ROOT.parent / "visuals" / name).write_text(f"window.CHECK={json.dumps(data)};\n", encoding="utf-8")
     for x in questions: print("-", x["idea"], "|", ", ".join(str(w["anim"]) for w in x["wrong"]))
     print(f"open: http://localhost:8765/08-learning-check.html?v={vid}&s={sys.argv[2]}")

@@ -50,24 +50,23 @@ def check(cards, lines, start, end):
             bad("said copies the speech; use your own words")
     return errors
 
+class ModelError(Exception):
+    """The call to Claude itself failed (not signed in, offline, limit reached)."""
+
 def ask(system, user):
-    r = subprocess.run([shutil.which("claude"), "-p", "--tools", "", "--strict-mcp-config", "--setting-sources", "",
+    exe = shutil.which("claude")
+    if not exe: raise ModelError("Claude Code is not installed or not on your PATH.")
+    r = subprocess.run([exe, "-p", "--tools", "", "--strict-mcp-config", "--setting-sources", "",
                         "--no-session-persistence", "--system-prompt", system],
                        input=user, capture_output=True, text=True, encoding="utf-8", timeout=600)
-    if r.returncode: sys.exit("Claude call failed: " + (r.stderr or r.stdout)[:500])
+    if r.returncode: raise ModelError("Claude call failed: " + (r.stderr or r.stdout)[:500])
     return r.stdout
 
-def main():
-    vid, section, start, end, skill = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
-    theme = sys.argv[6] if len(sys.argv) > 6 else None
-    try:
-        video, _ = load(vid)
-    except ValueError as e:
-        sys.exit(str(e))
-    vid = video["id"]
+def make_cards(video, section, start, end, skills, theme):
+    """Cards for one stretch of a saved video. The first skill leads."""
     lines = [x for x in video["lines"] if start <= x["start"] < end]
-    system = "\n\n".join((ROOT / "context" / f).read_text(encoding="utf-8") for f in ("base.md", f"{skill}.md"))
-    user = (f"Main theme of the video: {theme or video['title']}.\n"
+    system = "\n\n".join((ROOT / "context" / f).read_text(encoding="utf-8") for f in ["base.md"] + [f"{s}.md" for s in skills])
+    user = (f"Main theme of the video: {theme}.\n"
             f"Section runs from {start}s to {end}s.\n<transcript>\n"
             + "\n".join(f'{int(x["start"])} {x["text"]}' for x in lines) + "\n</transcript>")
     feedback = ""
@@ -80,14 +79,23 @@ def main():
             cards, errors = [], [f"reply was not in the format: {e}"]
         (ROOT / "logs").mkdir(exist_ok=True)
         with open(ROOT / "logs" / "audit.jsonl", "a", encoding="utf-8") as log:
-            log.write(json.dumps({"date": datetime.date.today().isoformat(), "video": vid, "section": section,
+            log.write(json.dumps({"date": datetime.date.today().isoformat(), "video": video["id"], "section": section,
                                   "attempt": attempt, "errors": errors,
                                   "animations": [c.get("anim") for c in cards]}) + "\n")
         print(f"attempt {attempt}: {len(cards)} cards, {len(errors)} problems", *errors, sep="\n  ")
         if not errors: break
         feedback = "\n\nYour last reply failed these checks, so fix them and reply again:\n" + "\n".join(errors) + "\nLast reply:\n" + reply
     else:
-        sys.exit("still failing; nothing written")
+        raise ValueError("The cards failed the checks twice, so nothing was saved.")
+    return cards
+
+def main():
+    vid, section, start, end, skill = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
+    try:
+        video, _ = load(vid)
+        cards = make_cards(video, section, start, end, [skill], sys.argv[6] if len(sys.argv) > 6 else video["title"])
+    except (ValueError, ModelError) as e:
+        sys.exit(str(e))
     out = ROOT.parent / "visuals" / f"generated-{section}.js"
     out.write_text(f"window.GENERATED=Object.assign(window.GENERATED||{{}},{{{section}:{json.dumps(cards)}}});\n", encoding="utf-8")
     for c in cards: print(f'- {c["h"]} | {c["anim"]} | {c["t"]}')

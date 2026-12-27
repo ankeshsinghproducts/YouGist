@@ -1,6 +1,6 @@
 """A brief and the list of sections for a video.  usage: python agent/map.py <link>"""
 import json, sys
-from generate import ROOT, ask, clean
+from generate import ROOT, ModelError, ask, clean
 from transcript import DATA, load
 
 BRIEF = ("field", "industry", "one_line", "level", "theme")
@@ -71,7 +71,7 @@ if __name__ == "__main__":
     if len(sys.argv) != 2: sys.exit("usage: python agent/map.py <link>")
     try:
         video, m = build(sys.argv[1])
-    except ValueError as e:
+    except (ValueError, ModelError) as e:
         sys.exit(str(e))
     print(video["title"])
     print(f'{m["field"]} | {m["industry"]} | {m["level"]}\n{m["one_line"]}\nTheme: {m["theme"]}')

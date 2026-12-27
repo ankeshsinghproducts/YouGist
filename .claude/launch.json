@@ -2,9 +2,9 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "visuals",
+      "name": "yougist",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8765", "--bind", "127.0.0.1", "--directory", "visuals"],
+      "runtimeArgs": ["agent/server.py"],
       "port": 8765
     }
   ]
