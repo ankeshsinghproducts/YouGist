@@ -42,7 +42,22 @@ function play(box,steps,color,light){
 
 /* ANIMATIONS: one per card, drawn in code */
 const svg=(body)=>`<svg viewBox="0 0 420 220" aria-hidden="true">${body}</svg>`;
-const txt=(x,y,s)=>`<text x="${x}" y="${y}">${s}</text>`;
+/* a label that is wider than its shape goes on two lines, then shrinks if it still does not fit */
+const CHAR=8.2; // average width of one letter at 15px
+function txt(x,y,s,width=400){
+  s=String(s);
+  let lines=[s];
+  if(s.length*CHAR>width){
+    const words=s.split(" "),longest=l=>Math.max(...l.map(t=>t.length));
+    for(let i=1;i<words.length;i++){
+      const two=[words.slice(0,i).join(" "),words.slice(i).join(" ")];
+      if(longest(two)<longest(lines)) lines=two;
+    }
+  }
+  const size=Math.min(15,Math.floor(150*width/(Math.max(...lines.map(t=>t.length))*CHAR))/10);
+  const top=y-(lines.length-1)*8;
+  return `<text x="${x}" y="${top}" style="font-size:${size}px">${lines.map((t,i)=>`<tspan x="${x}" dy="${i?16:0}">${t}</tspan>`).join("")}</text>`;
+}
 const ring=(x,y,r,c,extra="")=>`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="var(--${c})" stroke-width="3" ${extra}/>`;
 const dot=(c,path,dur,once)=>`<circle r="9" fill="var(--${c})"><animateMotion path="${path}" dur="${dur}s" ${once?'fill="freeze"':'repeatCount="indefinite"'}/></circle>`;
 const grow=(attr,v,dur,begin=0)=>`<animate attributeName="${attr}" values="${v}" dur="${dur}s" begin="${begin}s" repeatCount="indefinite"/>`;
@@ -67,22 +82,22 @@ const A={
 };
 
 /* REUSABLE ANIMATIONS: the model supplies only the labels */
-const box=(x,y,w,label,c="line")=>`<rect x="${x-w/2}" y="${y-20}" width="${w}" height="40" rx="8" fill="var(--card)" stroke="var(--${c})" stroke-width="2"/>${txt(x,y+5,label)}`;
+const box=(x,y,w,label,c="line")=>`<rect x="${x-w/2}" y="${y-20}" width="${w}" height="40" rx="8" fill="var(--card)" stroke="var(--${c})" stroke-width="2"/>${txt(x,y+5,label,w-10)}`;
 Object.assign(A,{
   cycle:(st)=>svg(`<ellipse cx="210" cy="110" rx="130" ry="72" fill="none" stroke="var(--line)" stroke-width="3"/>${dot("acc","M210 38 a130 72 0 1 1 -0.1 0",7)}`+st.map((l,i)=>{const t=i*2*Math.PI/st.length-Math.PI/2;return box(210+135*Math.cos(t),110+78*Math.sin(t),130,l)}).join("")),
-  contrast:([a,at,b,bt])=>svg([[a,at,110,"good"],[b,bt,310,"risk"]].map(([n,t,x,c])=>`<circle cx="${x}" cy="90" r="55" fill="none" stroke="var(--${c})" stroke-width="3">${grow("r","50;60;50",3)}</circle>${txt(x,95,n)}${txt(x,185,t)}`).join("")),
-  growth:(st)=>{const w=390/st.length;return svg(st.map((l,i)=>{const h=30+i*120/st.length,x=15+w*i;return `<rect x="${x+4}" y="${170-h}" width="${w-8}" height="${h}" rx="5" fill="var(--good)">${grow("opacity",".25;1;1",5,-(st.length-i)*.7)}</rect>${txt(x+w/2,i%2?208:190,l)}`}).join(""))},
+  contrast:([a,at,b,bt])=>svg([[a,at,110,"good"],[b,bt,310,"risk"]].map(([n,t,x,c])=>`<circle cx="${x}" cy="90" r="55" fill="none" stroke="var(--${c})" stroke-width="3">${grow("r","50;60;50",3)}</circle>${txt(x,95,n,94)}${txt(x,185,t,190)}`).join("")),
+  growth:(st)=>{const w=390/st.length;return svg(st.map((l,i)=>{const h=30+i*120/st.length,x=15+w*i;return `<rect x="${x+4}" y="${170-h}" width="${w-8}" height="${h}" rx="5" fill="var(--good)">${grow("opacity",".25;1;1",5,-(st.length-i)*.7)}</rect>${txt(x+w/2,196,l,w-6)}`}).join(""))},
   hub:([goal,...f])=>svg(f.map((n,i)=>{const t=i*2*Math.PI/f.length-Math.PI/2,x=210+145*Math.cos(t),y=110+85*Math.sin(t),p=`M${x} ${y} L210 110`;return `<path d="${p}" stroke="var(--line)" stroke-width="2"/><circle r="6" fill="var(--acc)"><animateMotion path="${p}" dur="2.4s" begin="-${i*.4}s" repeatCount="indefinite"/></circle>${box(x,y,120,n)}`}).join("")+box(210,110,110,goal,"acc")),
   set:(parts)=>{const w=400/parts.length;
-    return svg(parts.map((l,i)=>{const x=10+w*i+w/2;return `<circle cx="${x}" cy="100" r="${w/2-8}" fill="var(--card)" stroke="var(--acc)" stroke-width="3">${grow("stroke-width","3;10;3;3",4.5,-(parts.length-i)*1.5)}</circle>${txt(x,105,l)}`}).join(""))},
+    return svg(parts.map((l,i)=>{const x=10+w*i+w/2;return `<circle cx="${x}" cy="100" r="${w/2-8}" fill="var(--card)" stroke="var(--acc)" stroke-width="3">${grow("stroke-width","3;10;3;3",4.5,-(parts.length-i)*1.5)}</circle>${txt(x,105,l,w-24)}`}).join(""))},
   dial:([low,best,high])=>svg(`<path d="M60 170 A150 150 0 0 1 135 40" fill="none" stroke="var(--risk)" stroke-width="16"/><path d="M135 40 A150 150 0 0 1 285 40" fill="none" stroke="var(--good)" stroke-width="16"/><path d="M285 40 A150 150 0 0 1 360 170" fill="none" stroke="var(--risk)" stroke-width="16"/>
     <line x1="210" y1="170" x2="210" y2="60" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" values="-70 210 170;0 210 170;70 210 170;0 210 170;-70 210 170" dur="8s" repeatCount="indefinite"/></line><circle cx="210" cy="170" r="10" fill="var(--ink)"/>
-    ${txt(65,205,low)}${txt(210,205,best)}${txt(355,205,high)}`),
+    ${txt(65,203,low,125)}${txt(210,203,best,135)}${txt(355,203,high,125)}`),
   fork:([start,a,b])=>{const up="M70 110 C180 110 200 45 330 45",down="M70 110 C180 110 200 175 330 175";
     return svg(`<path d="${up}" fill="none" stroke="var(--good)" stroke-width="3"/><path d="${down}" fill="none" stroke="var(--risk)" stroke-width="3"/>${dot("good",up,3)}${dot("risk",down,3)}${box(70,110,120,start)}${box(340,45,150,a,"good")}${box(340,175,150,b,"risk")}`)},
   chain:(steps)=>{const gap=220/steps.length;
     return svg(steps.map((l,i)=>{const y=gap*i+gap/2;return `<g>${box(210,y,260,l,"risk")}<animate attributeName="opacity" values=".25;1;1" keyTimes="0;${(i+1)/(steps.length+1)};1" dur="6s" repeatCount="indefinite"/></g>`}).join(""))},
   balance:([up,down])=>svg([[up,"good",110,"30;140;30"],[down,"risk",310,"140;30;140"]].map(([l,c,x,v])=>{const y=v.split(";").map(n=>180-n).join(";");
-    return `<rect x="${x-35}" width="70" rx="6" fill="var(--${c})">${grow("height",v,5)}${grow("y",y,5)}</rect>${txt(x,208,l)}`}).join("")),
-  barrier:([wall,a,b])=>svg(`<rect x="205" y="55" width="14" height="110" rx="4" fill="var(--mute)"/>${txt(212,40,wall)}${dot("good","M30 90 H190 Q190 25 212 25 Q250 25 260 90 H390",4)}${dot("risk","M30 140 H192 Q150 140 120 185",4)}${txt(340,75,a)}${txt(80,205,b)}`)
+    return `<rect x="${x-35}" width="70" rx="6" fill="var(--${c})">${grow("height",v,5)}${grow("y",y,5)}</rect>${txt(x,205,l,190)}`}).join("")),
+  barrier:([wall,a,b])=>svg(`<rect x="205" y="55" width="14" height="110" rx="4" fill="var(--mute)"/>${txt(212,35,wall,200)}${dot("good","M30 90 H190 Q190 25 212 25 Q250 25 260 90 H390",4)}${dot("risk","M30 140 H192 Q150 140 120 185",4)}${txt(340,68,a,150)}${txt(80,203,b,155)}`)
 });
