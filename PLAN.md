@@ -4,7 +4,7 @@ YouGist turns a video link into visual learning cards. It is also a way to learn
 
 **Done means:** a local browser app plus a git repo others run with their own Claude Code.
 **Video types:** Psychology, AI tutorial, General.
-**Must-haves:** faithfulness checker, animation on most cards, brief and recap screens, saved progress.
+**Must-haves:** faithfulness checker, animation on most cards, brief and recap screens, saved progress, a learning check that re-teaches what was missed.
 **How we work:** Claude writes the code; you decide, try each result and ask how it works. A bit most days.
 
 ```
@@ -31,6 +31,8 @@ Each step: what and why in plain language → Claude builds and checks it → yo
 - [x] 5. router.md + router.py: 1 lead, up to 2 supporting. *Done when:* 3 videos route as expected, unsure ones logged (4 videos routed correctly; watch for the first real General case)
 - [x] 6. map.py: brief and section list. *Done when:* sections are sensible next to creator chapters
 - [ ] 7. generate.py takes theme and skills from 5 and 6. *Done when:* any section of any test video generates
+
+- [ ] 7a. Learning check and re-teach: practical questions per section; a wrong answer gets a new explanation and visual aimed at that mistake, then a fresh question. *Done when:* on one section, each wrong answer re-teaches that mistake and a second miss marks it to revisit
 
 ## C. The app
 - [ ] 8. server.py on 127.0.0.1, with input checks. *Done when:* browser gets saved JSON
