@@ -1,5 +1,5 @@
 """The YouGist app, on this computer only.  usage: python agent/server.py"""
-import json, re, sys, threading
+import json, re, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
@@ -31,12 +31,14 @@ def overview(vid):
     return {"id": vid, "title": clean(video["title"]), "channel": clean(video["channel"]),
             "skills": [choice["lead"], *choice["supporting"]], "map": m}
 
-def open_video(vid):
+def open_video(step, vid):
     load(vid)
+    step(1)  # the page shows these stages on its progress bar
     route(vid)
+    step(2)
     build(vid)
 
-def make_section(vid, n, kind):
+def make_section(step, vid, n, kind):
     saved = DATA / vid / f"{kind}-{n}.json"
     if saved.exists(): return
     if kind == "cards":
@@ -51,11 +53,14 @@ def make_section(vid, n, kind):
 def start(key, work, *args):
     """Run slow work in the background. Asking twice for the same thing runs it once."""
     with lock:
-        if jobs.get(key, {}).get("state") == "working": return
-        jobs[key] = {"state": "working"}
+        if jobs.get(key, {}).get("state") in ("waiting", "working"): return
+        jobs[key] = {"state": "waiting", "stage": 0, "since": time.time()}
+    def step(stage):
+        jobs[key] = {"state": "working", "stage": stage, "since": time.time()}
     def run():
         try:
-            work(*args)
+            step(0)
+            work(step, *args)
             jobs[key] = {"state": "done"}
         except (ValueError, ModelError) as e:
             jobs[key] = {"state": "failed", "error": str(e)}
@@ -63,6 +68,11 @@ def start(key, work, *args):
             print(f"{key}: {e!r}", file=sys.stderr)
             jobs[key] = {"state": "failed", "error": "Something went wrong. See the terminal."}
     workers.submit(run)
+
+def report(key):
+    job = dict(jobs.get(key, {"state": "none"}))
+    if "since" in job: job["seconds"] = int(time.time() - job.pop("since"))
+    return job
 
 class Handler(BaseHTTPRequestHandler):
     def send(self, status, body, kind="application/json", csp=True):
@@ -87,7 +97,7 @@ class Handler(BaseHTTPRequestHandler):
             found = [overview(p.name) for p in DATA.glob("*") if p.is_dir()]
             return self.send(200, [{"id": v["id"], "title": v["title"]} for v in found if v])
         if m := re.fullmatch(r"/api/job/([\w-]{11}(?:/(?:cards|quiz)/\d{1,3})?)", path, re.ASCII):
-            return self.send(200, jobs.get(m[1], {"state": "none"}))
+            return self.send(200, report(m[1]))
         if m := re.fullmatch(r"/api/video/([\w-]{11})", path, re.ASCII):
             info = overview(m[1])
             return self.send(200 if info else 404, info or {"error": "not opened yet"})

@@ -1,87 +1,149 @@
-/* Screens: home -> brief and sections -> cards -> check. All text from the server has < > removed. */
+/* One address per screen, so Back, reload and bookmarks work:
+   #/  #/videos  #/how  #/v/<video>  #/v/<video>/<section>  #/v/<video>/<section>/check
+   All text from the server has < > removed. */
 const view=$("view");
 const clock=t=>(t>=3600?Math.floor(t/3600)+":"+String(Math.floor(t/60)%60).padStart(2,"0"):Math.floor(t/60))+":"+String(t%60).padStart(2,"0");
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-let screen=0; // bumps on every navigation, so a slow answer cannot redraw a screen you have left
-
-function status(text,bad){$("status").textContent=text;$("status").className=bad?"bad":""}
-function go(){clearInterval(timer);status("");view.innerHTML="";return ++screen}
+let screen=0;          // bumps on every navigation, so a slow answer cannot redraw a screen you have left
+let keys=null;         // arrow keys for the card screen
+const cache=new Map();
 
 async function api(path,body){
-  const r=await fetch(path,body&&{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  let r;
+  try{r=await fetch(path,body&&{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})}
+  catch{throw new Error("YouGist is not running. Start it again, then reload this page.")}
   const data=await r.json();
-  if(!r.ok) throw new Error(data.error);
+  if(!r.ok) throw Object.assign(new Error(data.error),{status:r.status});
   return data;
 }
-async function finished(job){
-  for(;;){
-    const j=await api("/api/job/"+job);
-    if(j.state==="failed") throw new Error(j.error);
-    if(j.state!=="working") return;
-    await wait(2000);
-  }
-}
+/* returns null when it has not been made yet */
+const saved=path=>api(path).catch(e=>{if(e.status===404)return null;throw e});
+
 /* what you have learned stays in this browser */
 const marks=()=>{try{return JSON.parse(localStorage.getItem("yougist")||"{}")}catch{return {}}};
 const mark=(vid,n,result)=>{const m=marks();m[vid+"/"+n]=result;localStorage.setItem("yougist",JSON.stringify(m))};
 
-async function home(){
-  const me=go();
-  view.innerHTML=`<div class="card"><h1>Learn a video, one section at a time</h1>
-    <form id="f"><input id="link" placeholder="Paste a YouTube link" aria-label="YouTube link" required><button>Open</button></form>
-    <p class="mute">The video needs English or Hindi captions. Opening a new one takes a few minutes.</p></div><div class="card list" id="saved" hidden></div>`;
+/* ---------- progress: real stages from the server; movement inside a stage is an estimate ---------- */
+const STAGES={
+  open:[["Reading the transcript",8],["Choosing how to teach it",20],["Finding the sections",90]],
+  cards:[["Writing and checking your cards",90]],
+  quiz:[["Writing your questions",90]]
+};
+async function follow(job,kind,box,me){
+  const stages=STAGES[kind];
+  box.innerHTML=`<div class="progress" role="status"><h2></h2><div class="track" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <ol class="stages" ${stages.length>1?"":"hidden"}>${stages.map(s=>`<li>${s[0]}</li>`).join("")}</ol><p class="mute"></p></div>`;
+  const q=s=>box.querySelector(s),began=Date.now();
+  let shown=0;
+  while(me===screen){
+    const j=await api("/api/job/"+job);
+    if(me!==screen) return false;
+    if(j.state==="failed") throw new Error(j.error);
+    if(j.state==="done"||j.state==="none") return true;
+    const stage=j.stage||0,typical=stages[stage][1];
+    shown=Math.max(shown,(stage+(j.state==="waiting"?0:.95*(1-Math.exp(-j.seconds/typical))))/stages.length*100);
+    q("h2").textContent=j.state==="waiting"?"Waiting for the previous job to finish…":stages[stage][0]+"…";
+    q(".track i").style.width=shown+"%";q(".track").setAttribute("aria-valuenow",Math.round(shown));
+    box.querySelectorAll(".stages li").forEach((li,i)=>{li.className=i<stage?"past":i===stage?"now":"";li.textContent=(i<stage?"✓ ":"")+stages[i][0]});
+    q(".progress p").textContent=`${clock(Math.floor((Date.now()-began)/1000))} so far. The first time usually takes a few minutes; after that it opens at once.`;
+    await wait(1000);
+  }
+  return false;
+}
+function fail(box,message,again){
+  box.innerHTML=`<div class="progress"><h2>That did not work</h2><p class="error"></p><p><button class="primary">Try again</button> <a class="btn" href="#/">Back to start</a></p></div>`;
+  box.querySelector(".error").textContent=message;
+  box.querySelector("button").onclick=again;
+}
+
+/* ---------- home ---------- */
+async function home(me,anchor){
+  view.innerHTML=`<div class="hero"><h1>Turn long videos into short lessons</h1>
+    <p>Paste a YouTube link. YouGist splits it into sections, explains each one with animated cards, then checks that you got it.</p>
+    <form id="f"><input id="link" placeholder="Paste a YouTube link" aria-label="YouTube link" required><button class="primary">Make my lesson</button></form>
+    <p id="msg" class="mute" role="status">Works with videos that have English or Hindi captions.</p></div>
+
+    <section class="section" id="videos" hidden><h2>Your videos</h2><div class="rows" id="list"></div></section>
+
+    <section class="section" id="how"><h2>How it works</h2><div class="three">
+      <div><span class="num">1</span><h3>Paste a link</h3><p>You get a short brief and a list of sections with their times.</p></div>
+      <div><span class="num">2</span><h3>Learn a section</h3><p>Read one idea per card, watch it move, and play the speaker's own clip.</p></div>
+      <div><span class="num">3</span><h3>Check yourself</h3><p>Answer practical questions. If you miss one, it is explained again in a different way.</p></div></div></section>
+
+    <section class="section"><h2>Why use it</h2><div class="three">
+      <div><h3>Start where you need</h3><p>Pick the part you care about instead of sitting through hours.</p></div>
+      <div><h3>Remember more</h3><p>Using an idea in a new situation shows whether you really have it.</p></div>
+      <div><h3>Check the source</h3><p>Every card links to the moment in the video it came from.</p></div></div></section>`;
   $("f").onsubmit=async e=>{
     e.preventDefault();
-    const form=$("f").querySelector("button");form.disabled=true;
-    status("Reading the video and finding its sections. A long one takes a few minutes…");
-    try{
-      const {id}=await api("/api/open",{link:$("link").value});
-      await finished(id);
-      if(me===screen) openVideo(id);
-    }catch(err){if(me===screen){status(err.message,true);form.disabled=false}}
+    try{const {id}=await api("/api/open",{link:$("link").value});location.hash="#/v/"+id}
+    catch(err){$("msg").textContent=err.message;$("msg").className="error"}
   };
-  const videos=await api("/api/videos");
-  if(me!==screen||!videos.length) return;
-  $("saved").hidden=false;$("saved").innerHTML="<h2>Your videos</h2>";
-  videos.forEach(v=>{const b=document.createElement("button");b.innerHTML=v.title||v.id;b.onclick=()=>openVideo(v.id);$("saved").append(b)});
-}
-
-async function openVideo(id){
-  const me=go();
-  let v;try{v=await api("/api/video/"+id)}catch(err){return status(err.message,true)}
+  const videos=await api("/api/videos").catch(()=>[]);
   if(me!==screen) return;
-  const m=v.map,done=marks(),word={learned:"✓ learned",revisit:"↻ revisit"};
-  view.innerHTML=`<div class="card"><h1>${v.title}</h1><p class="mute">${v.channel} · ${m.field} · ${m.industry} · ${m.level}</p>
-    <p>${m.one_line}</p><p><b>You will be able to:</b></p><ul>${m.outcomes.map(o=>`<li>${o}</li>`).join("")}</ul>
-    <p class="mute">Handled as: ${v.skills.join(" + ")}</p></div><div class="card list" id="secs"><h2>Choose a section</h2></div>`;
-  m.sections.filter(s=>!s.skip).forEach(s=>{
-    const b=document.createElement("button"),note=word[done[id+"/"+s.n]]||(s.ready?"ready":"");
-    b.innerHTML=`${s.title}<br><span class="mute">${clock(s.start)} · ${Math.max(1,Math.round((s.end-s.start)/60))} min${note?" · "+note:""}</span>`;
-    b.onclick=()=>openSection(v,s);$("secs").append(b);
-  });
+  if(videos.length){
+    $("videos").hidden=false;
+    $("list").innerHTML=videos.map(v=>`<a class="row-link" href="#/v/${v.id}"><span class="num">▶</span><span>${v.title||v.id}</span><span>→</span></a>`).join("");
+  }
+  /* scroll only now: the video list above "How it works" changes where it sits */
+  if(anchor) $(anchor)?.scrollIntoView();
 }
 
-/* returns saved content, or asks for it to be made and waits */
-async function get(v,n,kind){
-  const url=`/api/video/${v.id}/${kind}/${n}`,saved=await fetch(url);
-  if(saved.ok) return saved.json();
-  const {job}=await api("/api/make",{id:v.id,n,kind});
-  await finished(job);
-  return api(url);
+/* ---------- one video: brief and sections ---------- */
+async function loadVideo(id,me){
+  let v=await saved("/api/video/"+id);
+  if(!v){
+    await api("/api/open",{link:id});
+    if(!await follow(id,"open",view,me)) return null;
+    v=await api("/api/video/"+id);
+  }
+  return me===screen?v:null;
+}
+async function overview(me,id){
+  const v=await loadVideo(id,me);
+  if(!v) return;
+  const m=v.map,done=marks(),list=m.sections.filter(s=>!s.skip);
+  const learned=list.filter(s=>done[id+"/"+s.n]==="learned").length;
+  const next=list.find(s=>done[id+"/"+s.n]!=="learned")||list[0];
+  const chip=s=>({learned:`<span class="chip good">✓ Learned</span>`,revisit:`<span class="chip risk">↻ Revisit</span>`})[done[id+"/"+s.n]]||(s.ready?`<span class="chip">Ready</span>`:"<span>→</span>");
+  view.innerHTML=`<p class="crumbs"><a href="#/">Home</a> / This video</p>
+    <div class="panel"><p class="label">${m.field} · ${m.industry} · ${m.level}</p><h1>${v.title}</h1><p class="mute">${v.channel}</p><p>${m.one_line}</p>
+      <p><b>By the end you will be able to</b></p><ul>${m.outcomes.map(o=>`<li>${o}</li>`).join("")}</ul></div>
+    <p class="mute">${learned} of ${list.length} sections learned</p><div class="track"><i style="width:${learned/list.length*100}%"></i></div>
+    <div class="bar"><h2>Sections</h2>${next?`<a class="btn primary" href="#/v/${id}/${next.n}">${learned?"Continue":"Start"} →</a>`:""}</div>
+    <div class="rows">${list.map((s,i)=>`<a class="row-link" href="#/v/${id}/${s.n}"><span class="num">${i+1}</span><span>${s.title}<br><span class="mute">${clock(s.start)} · ${Math.max(1,Math.round((s.end-s.start)/60))} min</span></span>${chip(s)}</a>`).join("")}</div>`;
 }
 
-async function openSection(v,s){
-  const me=go();
-  view.innerHTML=`<p><button id="up">← All sections</button></p><div id="body" class="card"><h2>${s.title}</h2><p>${s.about||""}</p></div>`;
-  $("up").onclick=()=>openVideo(v.id);
-  status("Writing your cards. The first time takes a minute or two…");
-  const check=get(v,s.n,"quiz");check.catch(()=>{}); // made alongside, so it is ready when you are
-  let cards;
-  try{cards=await get(v,s.n,"cards")}catch(err){if(me===screen){status(err.message,true);retry(v,s)}return}
-  if(me!==screen) return;
-  status("");learn(v,s,cards,check,0);
+/* ---------- one section ---------- */
+/* asks for content to be made; the server ignores a second request for the same thing */
+async function content(id,n,kind){
+  const key=`${id}/${kind}/${n}`;
+  if(cache.has(key)) return cache.get(key);
+  const data=await saved(`/api/video/${key}`);
+  if(data) cache.set(key,data); else await api("/api/make",{id,n:+n,kind});
+  return data;
 }
-function retry(v,s){const b=document.createElement("button");b.textContent="Try again";b.onclick=()=>openSection(v,s);$("body").append(b)}
+async function section(me,id,n,tab){
+  const v=await loadVideo(id,me);
+  if(!v) return;
+  const list=v.map.sections.filter(s=>!s.skip),at=list.findIndex(s=>s.n===+n),s=list[at];
+  if(!s){location.hash="#/v/"+id;return}
+  view.innerHTML=`<p class="crumbs"><a href="#/">Home</a> / <a href="#/v/${id}">${v.title}</a> / Section ${at+1} of ${list.length}</p>
+    <h2>${s.title}</h2>
+    <div class="tabs"><a class="btn" href="#/v/${id}/${n}" ${tab?"":'aria-current="page"'}>1 · Learn</a><a class="btn" href="#/v/${id}/${n}/check" ${tab?'aria-current="page"':""}>2 · Check</a></div>
+    <div id="body"></div>`;
+  const box=$("body"),kind=tab?"quiz":"cards";
+  let data=await content(id,n,kind);
+  if(!tab) content(id,n,"quiz").catch(()=>{}); // made alongside, so the check is ready when you are
+  if(!data){
+    if(!await follow(`${id}/${kind}/${n}`,kind,box,me)) return;
+    data=await content(id,n,kind);
+  }
+  if(me!==screen||!data) return;
+  const ctx={v,s,n,next:list[at+1],box};
+  if(tab){box.innerHTML=`<div class="card quiz" id="quiz"></div>`;ask(ctx,data.questions,0,[])}
+  else learn(ctx,data,0);
+}
 
 function clipButton(box,vid,clip){
   const b=document.createElement("button");
@@ -91,33 +153,25 @@ function clipButton(box,vid,clip){
 }
 const still=()=>{if(matchMedia("(prefers-reduced-motion: reduce)").matches)view.querySelectorAll("svg").forEach(x=>x.pauseAnimations())};
 
-function learn(v,s,cards,check,i){
+function learn(ctx,cards,i){
   clearInterval(timer);
-  const c=cards[i],box=$("body");
-  box.className="card";
-  box.innerHTML=`<p class="mute">${s.title} · card ${i+1} of ${cards.length}</p><h2>${c.h}</h2><div class="split">
-    <div><p class="label">What was said (in our words)</p><p>${c.said}</p><div id="clip"></div>
+  const {v,n,box}=ctx,c=cards[i],last=i===cards.length-1;
+  box.innerHTML=`<div class="dots">${cards.map((x,k)=>`<button class="${k<=i?"on":""}" data-k="${k}" aria-label="Card ${k+1}"></button>`).join("")}</div>
+    <div class="card"><p class="label">Card ${i+1} of ${cards.length}</p><h2>${c.h}</h2><div class="split">
+    <div><p class="label">What was said, in our words</p><p>${c.said}</p><div id="clip"></div>
     <p class="mute">${c.cite.map(x=>`<a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${v.id}&t=${Math.floor(x[0])}s">Hear it at ${clock(Math.floor(x[0]))} ↗</a>`).join(" · ")}</p></div>
-    <div class="visual">${c.anim&&A[c.anim]?A[c.anim](c.slots):""}<div id="act"></div></div></div>
-    <p class="bar"><button id="back" ${i?"":"disabled"}>← Back</button><button id="next">${i<cards.length-1?"Next →":"Check what I learned →"}</button></p>`;
+    <div class="visual">${c.anim&&A[c.anim]?A[c.anim](c.slots):""}<div id="act"></div></div></div></div>
+    <div class="bar"><button id="back" ${i?"":"disabled"}>← Back</button><button id="next" class="primary">${last?"Check what I learned →":"Next →"}</button></div>`;
   clipButton($("clip"),v.id,c.clip);
   T[c.t]?.(c,$("act"));still();
-  $("back").onclick=()=>learn(v,s,cards,check,i-1);
-  $("next").onclick=()=>i<cards.length-1?learn(v,s,cards,check,i+1):quiz(v,s,check);
+  const to=k=>{if(k>=0&&k<cards.length) learn(ctx,cards,k)};
+  box.querySelectorAll(".dots button").forEach(b=>b.onclick=()=>to(+b.dataset.k));
+  $("back").onclick=()=>to(i-1);
+  $("next").onclick=()=>last?location.hash=`#/v/${v.id}/${n}/check`:to(i+1);
+  keys=e=>{if(e.key==="ArrowRight")to(i+1);if(e.key==="ArrowLeft")to(i-1)};
 }
 
-async function quiz(v,s,pending){
-  clearInterval(timer);
-  const me=screen,box=$("body");
-  box.className="card quiz";box.innerHTML="<h2>Check your learning</h2>";
-  status("Preparing your questions…");
-  let data;
-  try{data=await pending}catch(err){if(me===screen){status(err.message,true);retry(v,s)}return}
-  if(me!==screen) return;
-  status("");
-  ask(v,s,data.questions,0,[]);
-}
-
+/* ---------- the check ---------- */
 const mix=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 function options(box,question,right,others,done){
   const wrap=document.createElement("div");
@@ -130,12 +184,12 @@ function options(box,question,right,others,done){
 }
 const note=(box,colour,html)=>box.insertAdjacentHTML("beforeend",`<div class="note" style="--c:var(--${colour})">${html}</div>`);
 
-function ask(v,s,Q,n,results){
-  const box=$("body");
-  if(n===Q.length) return summary(v,s,Q,results);
+function ask(ctx,Q,n,results){
+  const box=$("quiz");
+  if(n===Q.length) return summary(ctx,Q,results);
   const x=Q[n];
-  box.innerHTML=`<p class="mute">${s.title} · question ${n+1} of ${Q.length}</p>`;
-  const onward=()=>{const b=document.createElement("button");b.id="next";b.textContent=n<Q.length-1?"Next question →":"See my result";b.onclick=()=>ask(v,s,Q,n+1,results);box.append(b)};
+  box.innerHTML=`<p class="label">Question ${n+1} of ${Q.length}</p><div class="track"><i style="width:${n/Q.length*100}%"></i></div>`;
+  const onward=()=>{const b=document.createElement("button");b.id="next";b.className="primary";b.textContent=n<Q.length-1?"Next question →":"See my result";b.onclick=()=>ask(ctx,Q,n+1,results);box.append(b)};
   options(box,x.q,x.right,x.wrong.map(w=>w.a),(ok,chosen)=>{
     if(ok){results[n]="first";note(box,"good",`<b>Yes.</b> ${x.why}`);return onward()}
     const w=x.wrong.find(w=>w.a===chosen);
@@ -143,20 +197,34 @@ function ask(v,s,Q,n,results){
     if(w.anim&&A[w.anim]){box.insertAdjacentHTML("beforeend",A[w.anim](w.slots));still()}
     options(box,`Try a new one. ${x.again.q}`,x.again.right,x.again.others,ok2=>{
       if(ok2){results[n]="second";note(box,"good",`<b>You've got it now.</b> ${x.why}`)}
-      else{results[n]="revisit";note(box,"risk",`<b>Let's come back to this.</b> The answer is "${x.again.right}". ${x.why}`);clipButton(box,v.id,x.clip)}
+      else{results[n]="revisit";note(box,"risk",`<b>Let's come back to this.</b> The answer is "${x.again.right}". ${x.why}`);clipButton(box,ctx.v.id,x.clip);box.append(document.createElement("br"))}
       onward();
     });
   });
 }
-function summary(v,s,Q,results){
-  const box=$("body");
-  const list=(key,title)=>{const got=Q.filter((_,i)=>results[i]===key);return got.length?`<h2>${title}</h2><ul>${got.map(x=>`<li>${x.idea}</li>`).join("")}</ul>`:""};
+function summary(ctx,Q,results){
+  const box=$("quiz"),{v,s,next}=ctx;
+  const list=(key,title)=>{const got=Q.filter((_,i)=>results[i]===key);return got.length?`<h3>${title}</h3><ul>${got.map(x=>`<li>${x.idea}</li>`).join("")}</ul>`:""};
   mark(v.id,s.n,results.includes("revisit")?"revisit":"learned");
-  box.innerHTML=list("first","Learned")+list("second","Learned after a second look")+list("revisit","Revisit")+
-    `<p class="bar"><button id="again">Try the check again</button><button id="done">Choose another section →</button></p>`;
-  $("again").onclick=()=>ask(v,s,Q,0,[]);
-  $("done").onclick=()=>openVideo(v.id);
+  box.innerHTML="<h2>Your result</h2>"+list("first","Learned")+list("second","Learned after a second look")+list("revisit","Revisit")+
+    `<div class="bar"><button id="again">Try again</button><a class="btn" href="#/v/${v.id}">All sections</a>${next?`<a class="btn primary" href="#/v/${v.id}/${next.n}">Next section →</a>`:""}</div>`;
+  $("again").onclick=()=>ask(ctx,Q,0,[]);
 }
 
-$("home").onclick=home;
-home();
+/* ---------- which screen ---------- */
+async function show(){
+  const me=++screen,hash=location.hash;
+  clearInterval(timer);keys=null;
+  const m=hash.match(/^#\/v\/([\w-]{11})(?:\/(\d{1,3})(\/check)?)?$/);
+  view.innerHTML="";window.scrollTo(0,0);
+  try{
+    if(m&&m[2]) await section(me,m[1],m[2],m[3]);
+    else if(m) await overview(me,m[1]);
+    else await home(me,hash.slice(2));
+  }catch(err){
+    if(me===screen) fail($("body")||view,err.message,show);
+  }
+}
+addEventListener("hashchange",show);
+addEventListener("keydown",e=>{if(keys&&!e.target.closest("input"))keys(e)});
+show();
