@@ -26,7 +26,8 @@ Then open http://127.0.0.1:8765 in your browser. Press `Ctrl+C` in the terminal 
 
 On macOS or Linux, type `python3` instead of `python`. (Only Windows has been tested.)
 
-Next time, you only need `cd YouGist` and `python agent/server.py`.
+Next time on Windows, double-click `start.bat` in the YouGist folder. It starts the app and opens your browser; close its window to stop.
+On macOS or Linux, run `cd YouGist` and `python3 agent/server.py`.
 
 ## How it works
 
